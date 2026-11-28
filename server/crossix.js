@@ -1,7 +1,7 @@
 // Crossix online rooms: rooms.js with this adapter (docs/plans/crossix-online-contract.md). The engine in
 // site/crossix/engine owns every rule; here: who may act, the server's roll, picks hidden until the roll resolves, Skip.
 // Tentative picks stay on the phone: a player sends their final picks once, with Done, and the engine checks them.
-import { newGame, reduce, validState, rand, rollOff, rollWinner } from '../site/crossix/engine/reducer.js';
+import { newGame, reduce, validState, rollers, rollWinner } from '../site/crossix/engine/reducer.js';
 import { noPicks } from '../site/crossix/engine/moves.js';
 import { MAX_ONLINE } from '../site/crossix/engine/lanes.js';
 import { isInt, seed } from './rooms.js';
@@ -13,7 +13,7 @@ const turn = v => isInt(v, 1, 1e6);
 function parse(a) {
   if (!a || typeof a !== 'object' || typeof a.type !== 'string') return null;
   switch (a.type) {
-    case 'START': case 'LEAVE': case 'REMATCH': case 'roll': return { type: a.type };
+    case 'START': case 'LEAVE': case 'REMATCH': case 'roll': case 'firstRoll': return { type: a.type };
     case 'reopen': return turn(a.n) ? { type: a.type, n: a.n } : null;
     case 'skip': return isInt(a.seat, 0, MAX_ONLINE - 1) ? { type: a.type, seat: a.seat } : null;
     case 'done': {
@@ -49,9 +49,49 @@ function finish(g, p, k) {
   return s;
 }
 
+// Who goes first: before play, room.game is { rollOff: { names, rounds, cur } } and each player taps Roll on their own
+// phone (firstRoll). cur holds this round's dice so far; once everyone still rolling has one, the round is kept, and
+// when one player has the highest die the real game starts with them first. Ties roll again among the tied.
+const d6 = () => { const a = new Uint8Array(1); do crypto.getRandomValues(a); while (a[0] >= 252); return (a[0] % 6) + 1; };
+function rollFirst(g, k) {
+  const r = structuredClone(g.rollOff), n = r.names.length, who = rollers(r.rounds, n);
+  if (!who.includes(k) || r.cur[k] !== null) return null;
+  r.cur[k] = d6();
+  if (who.some(i => r.cur[i] === null)) return { rollOff: r };
+  r.rounds.push(r.cur.map((d, i) => who.includes(i) ? d : null));
+  r.cur = r.names.map(() => null);
+  const w = rollWinner(r.rounds, n);
+  return w === null ? { rollOff: r } : newGame({ mode: 'digital', names: r.names, seed: seed(), first: w, rolls: r.rounds });
+}
+function applyRollOff(room, next, seat, a, cur) {
+  let game = null;
+  if (a.type === 'firstRoll') game = rollFirst(room.game, seat);
+  else if (a.type === 'skip') { // anyone rolls for a phone that has not polled for a minute
+    if (a.seat === seat || !room.seats[a.seat]) return 'illegal';
+    if (cur.view.room.seats[a.seat].connected) return 'not_away';
+    game = rollFirst(room.game, a.seat);
+  } else return 'not_started';
+  if (!game) return 'illegal';
+  next.game = game;
+  return next;
+}
+function okRollOff(r) {
+  if (!r || !Array.isArray(r.names) || r.names.length < 2) return false;
+  const n = r.names.length;
+  if (!r.names.every(x => typeof x === 'string' && x.length <= 40)) return false;
+  if (!Array.isArray(r.rounds) || r.rounds.length > 100 || !Array.isArray(r.cur) || r.cur.length !== n) return false;
+  const okRound = (round, who, full) => Array.isArray(round) && round.length === n
+    && round.every((d, i) => who.includes(i) ? (d === null ? !full : isInt(d, 1, 6)) : d === null);
+  for (let k = 0; k < r.rounds.length; k++) if (!okRound(r.rounds[k], rollers(r.rounds.slice(0, k), n), true)) return false;
+  const who = rollers(r.rounds, n);
+  return who.length > 1 && okRound(r.cur, who, false) && who.some(i => r.cur[i] === null);
+}
+
 function apply(room, next, seat, a, cur) {
   const g = room.game, t = g?.turn;
   if (!g) return 'not_started';
+  if (g.rollOff) return applyRollOff(room, next, seat, a, cur);
+  if (a.type === 'firstRoll') return 'illegal';
   let game = null;
   switch (a.type) {
     case 'roll':
@@ -90,21 +130,21 @@ export const CROSSIX = {
   roomView: () => ({}),
   seatView: s => ({ id: s.id }),
   parse,
-  anyVersion: new Set(['done', 'reopen']), // a player's own picks do not depend on anyone else's Done
-  // Online always rolls on screen. The seed comes from crypto here and never leaves the server. Who goes first is the
-  // server's roll too (a seed of its own, so it tells nothing about the game's dice); rematches roll again.
-  start(room) {
-    const n = room.seats.length, r = { rng: seed() }, rolls = rollOff(n, () => 1 + Math.floor(rand(r) * 6));
-    return newGame({ mode: 'digital', names: room.seats.map(s => s.name), seed: seed(), first: rollWinner(rolls, n), rolls });
-  },
+  anyVersion: new Set(['done', 'reopen', 'firstRoll']), // a player's own picks (or first-player die) do not depend on anyone else's
+  // Start (and every rematch) begins with everyone rolling for who goes first. The game's seed comes from crypto when
+  // that is decided and never leaves the server.
+  start: room => ({ rollOff: { names: room.seats.map(s => s.name), rounds: [], cur: room.seats.map(() => null) } }),
   apply,
   // Everything is public but the seed, the dice to come (rng) and other players' picks before the roll resolves.
   view(g, seat) {
+    if (g.rollOff) return g; // nothing secret: each die is rolled when its player taps
     const { seed: _s, rng: _r, ...v } = g;
     if (v.turn?.phase === 'choose') v.turn = { ...v.turn, picks: v.turn.picks.map((k, i) => i === seat ? k : null) };
     return v;
   },
-  check(g) { if (!validState(g) || g.mode !== 'digital') throw new Error('bad crossix state'); },
+  check(g) {
+    if (g.rollOff ? !okRollOff(g.rollOff) : !validState(g) || g.mode !== 'digital') throw new Error('bad crossix state');
+  },
   over: g => g.status === 'over',
   presence: true,
 };

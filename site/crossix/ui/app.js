@@ -313,7 +313,7 @@ function leaveRoom(message = '', keep = false) {
   if (!keep) forgetRoom();
   stopReveal();
   O = { view: null, mine: null, error: message, notice: '', net: 'ok' };
-  Object.assign(S, { g: null, sel: 0 });
+  Object.assign(S, { g: null, roll: null, sel: 0 });
   rolling = false;
   render();
 }
@@ -327,23 +327,31 @@ function gameOf(v) {
 }
 function adoptView(view) {
   if (!view) return;
-  const was = O.view?.game, g = view.game, t = g?.turn, sameRoll = was?.turn.phase === 'choose' && was.turn.n === t?.n;
+  const was = O.view?.game, g = view.game, t = g?.turn, sameRoll = was?.turn?.phase === 'choose' && was.turn.n === t?.n;
   // By seat id, not name: two players can share a name. The notice shows until the next view.
   const left = (O.view?.room.seats || []).filter(s => !view.room.seats.some(x => x.id === s.id)).map(s => s.name);
   O.notice = left.length ? `${listOf(left)} left.` : '';
   O.view = view;
   remember({ id: view.room.id, code: view.room.code });
-  if (!g) { stopReveal(); Object.assign(S, { g: null, sel: 0 }); return render(); }
+  if (!g) { stopReveal(); Object.assign(S, { g: null, roll: null, sel: 0 }); return render(); }
+  // Everyone taps Roll for who goes first (the roll page); once decided, it stays up here until Start game.
+  if (g.rollOff) {
+    stopReveal();
+    const o = g.rollOff;
+    Object.assign(S, { g: null, sel: view.you, roll: { online: true, dice: 'digital', mode: 'digital', names: o.names, rounds: o.rounds, cur: o.cur } });
+    return render();
+  }
+  if (was?.rollOff) S.roll = { ...S.roll, names: g.players.map(p => p.name), rounds: g.rolls || [], cur: g.players.map(() => null) };
   // A new roll or a reopened Done: start from what the server holds (nothing, or the picks sent with Done).
   if (t.phase !== 'choose' || !sameRoll || t.done[view.you]) O.mine = t.phase === 'choose' ? t.picks[view.you] : null;
-  if (!was || was.status === 'over' && g.status === 'playing') { stopReveal(); S.sel = view.you; } // joined, or a rematch
+  if (!was || was.rollOff) { stopReveal(); S.sel = view.you; } // joined, or the roll for first just ended
   if (was?.status === 'playing' && g.status === 'over') revealPending = true;
   const spinNow = was && t.phase === 'choose' && !sameRoll;
-  if (spinNow) S.sel = view.you; // everyone starts on their own sheet
+  if (spinNow) Object.assign(S, { sel: view.you, roll: null }); // everyone starts on their own sheet
   S.g = gameOf(view);
   fixSel();
   if (spinNow) return spin();
-  popMarks = !!was && was.turn.n !== t.n;
+  popMarks = !!was?.turn && was.turn.n !== t.n;
   render();
   popMarks = false;
 }
@@ -596,7 +604,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) keep
 function render() {
   save();
   keepAwake(S.g?.status === 'playing');
-  const playing = !!S.g, lobby = inRoom() && !playing, rollOff = !playing && !lobby && !!S.roll;
+  const rollOff = !!S.roll, playing = !!S.g && !rollOff, lobby = inRoom() && !O.view.game;
   $('setupPage').hidden = playing || lobby || rollOff;
   $('lobbyPage').hidden = !lobby;
   $('rollPage').hidden = !rollOff;
@@ -805,6 +813,8 @@ function settleRound() {
 const inRound = (r, i) => rollWinner(r.rounds, r.names.length) === null && rollers(r.rounds, r.names.length).includes(i);
 async function rollDie(i) {
   const r = S.roll;
+  // Online the server rolls: your own die, or one for a player whose phone has been away a minute.
+  if (r.online) return inRound(r, i) && r.cur[i] === null && onlineSend(i === O.view.you ? { type: 'firstRoll' } : { type: 'skip', seat: i });
   if (tossing || !inRound(r, i) || r.cur[i] !== null) return;
   const v = d6(), die = rcards[i].die;
   tossing = true;
@@ -829,7 +839,9 @@ function enterDie(i, v) {
 const showRollDice = NL.segmented($('rollSeg'), v => { const r = S.roll; Object.assign(r, { dice: v, rounds: [], cur: r.names.map(() => null) }); render(); });
 function renderRoll() {
   const r = S.roll, n = r.names.length, win = rollWinner(r.rounds, n), who = rollers(r.rounds, n), digital = r.dice === 'digital';
+  const you = r.online ? O.view.you : -1, away = i => r.online && i !== you && !O.view.room.seats[i]?.connected;
   showRollDice(r.dice);
+  $('rollSeg').hidden = $('rollBack').hidden = !!r.online;
   if (rcards.length !== n) {
     rcards = r.names.map((_, i) => {
       const card = el('div', 'rcard glass'), name = el('div', 'who'), slot = el('div', 'slot'), btn = el('button', 'btn primary'), pad = el('div', 'pad');
@@ -846,16 +858,17 @@ function renderRoll() {
   }
   rcards.forEach((c, i) => {
     const name = r.names[i], v = r.cur[i] ?? lastRoll(r, i), playing = win === null && who.includes(i);
-    c.name.textContent = name;
+    c.name.textContent = i === you ? `${name} (you)` : name;
     c.card.classList.toggle('win', win === i);
     c.card.classList.toggle('out', win === null && !who.includes(i));
     c.slot.hidden = !digital;
     c.slot.classList.toggle('idle', win === null && r.cur[i] === null);
     c.slot.setAttribute('aria-label', v ? `${name} rolled ${v}` : `${name}'s die, not rolled yet`);
-    if (!tossing && v && c.die.dataset.shown !== String(v)) { showDie(c.die, v); c.die.dataset.shown = v; }
-    c.btn.hidden = !digital || !playing;
-    c.btn.disabled = tossing || r.cur[i] !== null;
-    c.btn.textContent = r.rounds.length ? 'Roll again' : 'Roll';
+    // Online every phone spins a die as its roll arrives.
+    if (!tossing && v && c.die.dataset.shown !== String(v)) { showDie(c.die, v, r.online ? 2 : 0, i); c.die.dataset.shown = v; }
+    c.btn.hidden = !digital || !playing || (r.online && i !== you && !away(i)) || (r.online && r.cur[i] !== null);
+    c.btn.disabled = tossing || busy || r.cur[i] !== null;
+    c.btn.textContent = r.online && i !== you ? `Roll for ${name}` : r.rounds.length ? 'Roll again' : 'Roll';
     c.btn.setAttribute('aria-label', `${c.btn.textContent} for ${name}`);
     c.pad.hidden = digital;
     c.pad.setAttribute('aria-label', `${name} rolled`);
@@ -863,9 +876,11 @@ function renderRoll() {
     c.keys.forEach((b, k) => { b.setAttribute('aria-pressed', shown === k + 1); b.disabled = !playing; });
   });
   const order = w => listOf([...Array(n - 1).keys()].map(k => r.names[(w + 1 + k) % n]));
-  $('rollMsg').textContent = tossing ? 'Rolling…'
+  $('rollMsg').textContent = r.online && O.error ? O.error : tossing ? 'Rolling…'
     : win !== null ? `${r.names[win]} rolled ${lastRoll(r, win)} and goes first. Then ${order(win)}.`
     : r.rounds.length && r.cur.every(d => d === null) ? `${listOf(who.map(i => r.names[i]))} tied on ${lastRoll(r, who[0])}, so ${digital ? 'they roll again' : 'they roll again and tap the new numbers'}.`
+    : r.online && (!who.includes(you) || r.cur[you] !== null) ? `Waiting for ${listOf(who.filter(i => r.cur[i] === null).map(i => r.names[i]))} to roll.`
+    : r.online ? 'Everyone taps Roll. Highest goes first.'
     : digital ? 'Everyone rolls. Highest goes first.' : 'Everyone rolls a die and taps what it showed. Highest goes first.';
   $('startGame').hidden = win === null || tossing;
   $('fixRoll').hidden = win === null || digital;
@@ -876,7 +891,7 @@ function renderRoll() {
     to?.focus({ preventScroll: true });
   }
 }
-$('startGame').onclick = () => { const r = S.roll, w = rollWinner(r.rounds, r.names.length); if (w !== null) begin(r.mode, r.names, w, r.rounds); };
+$('startGame').onclick = () => { if (S.roll.online) { S.roll = null; return render(); } const r = S.roll, w = rollWinner(r.rounds, r.names.length); if (w !== null) begin(r.mode, r.names, w, r.rounds); };
 $('fixRoll').firstElementChild.onclick = () => { S.roll.rounds.pop(); render(); };
 $('rollBack').onclick = () => { S.roll = null; render(); };
 

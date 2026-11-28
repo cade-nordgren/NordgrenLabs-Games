@@ -23,7 +23,9 @@ A room's stored state carries `kind: 'crossix'` (Bomb rooms carry none). Every l
 {
   room: { id, code, phase: 'lobby' | 'game' | 'over', host: 0, rematch: [seat...], startedAt: null, endedAt: ms | null,
           seats: [{ name, connected }] },   // connected: polled in the last 60 s
-  game: null | {                             // the engine state (crossix-plan.md, Engine) without seed and rng
+  game: null
+    | { rollOff: { names, rounds: [[die | null per seat]...], cur: [die | null per seat] } }   // who goes first (below)
+    | {                                      // the engine state (crossix-plan.md, Engine) without seed and rng
     v: 1, mode: 'digital', status: 'playing' | 'over', players: [{ name, marks, locks, penalties }], closed,
     turn: { n, active, phase: 'roll' | 'choose' | 'over', dice, done: [bool...],
             picks: [] | [your picks, or null for every other seat] }   // choose only
@@ -34,11 +36,16 @@ A room's stored state carries `kind: 'crossix'` (Bomb rooms carry none). Every l
 
 Redaction: `seed` and `rng` (the dice to come) never leave the server. While a roll is being chosen, every other seat's picks are `null`; who is done is public. Your own picks come back to you (after Done, so reopening keeps them). Marks, locks, penalties, dice and scores are public; the "scores at the end" setting is applied by each phone.
 
+## Who goes first
+
+`START` and every rematch begin with `game: { rollOff }`: each player taps Roll on their own phone (`firstRoll`), and `skip` rolls for a seat away a minute. `cur` fills as dice arrive; once everyone still rolling has one, it moves to `rounds`. A single highest die starts the real game with `first` and `rolls` (the rounds) set; a tie empties `cur` and only the tied roll again. Nothing in it is secret.
+
 ## Actions
 
 | Action | Who, when | Expect | Refusals (409) |
 |---|---|---|---|
-| `{ type: 'START' }` | host, lobby, 2 or more seated | any | `started`, `not_host`, `too_few_players` |
+| `{ type: 'START' }` | host, lobby, 2 or more seated; the game opens with the roll for who goes first | any | `started`, `not_host`, `too_few_players` |
+| `{ type: 'firstRoll' }` | a seat still rolling for first that has no die this round; the server rolls its D6 | any | `illegal`; every game action before it is decided: `not_started` |
 | `{ type: 'LEAVE' }` | lobby or over (the rest go back to the lobby) | any | `started` |
 | `{ type: 'REMATCH' }` | over; the new game starts when every seat has voted | any | `not_over` |
 | `{ type: 'roll' }` | the active seat, roll phase; the server rolls | strict | `stale`, `not_your_turn`, `illegal` |
