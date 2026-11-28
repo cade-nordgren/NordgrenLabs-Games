@@ -55,8 +55,15 @@ test('net.js on Crossix rooms: create, join, a roll chosen on both phones, picks
   assert.equal((await b.net.join({ code: made.code, name: 'Ben' })).ok, true);
   await until(() => a.last().room.seats.length === 2);
   assert.deepEqual(await a.net.send({ type: 'START' }), { ok: true });
-  // The server's roll decides who rolls first: x is that phone, y the other.
-  await until(() => a.last().game && b.last().game);
+  // Both phones tap Roll for who goes first until one wins: x is that phone, y the other.
+  await until(() => b.last().game?.rollOff);
+  while (a.last().game.rollOff) {
+    const o = a.last().game.rollOff, last = o.rounds.at(-1), top = last ? Math.max(...last) : 0;
+    for (const [i, p] of [[0, a], [1, b]]) if (o.cur[i] === null && (!last || last[i] === top)) assert.deepEqual(await p.net.send({ type: 'firstRoll' }), { ok: true });
+    // Both phones have caught up with the round just rolled.
+    await until(() => JSON.stringify(a.last().game) !== JSON.stringify({ rollOff: o }) && JSON.stringify(a.last().game) === JSON.stringify(b.last().game));
+  }
+  await until(() => a.last().game.turn && b.last().game.turn);
   const f = a.last().game.first, [x, y] = f === 0 ? [a, b] : [b, a];
   assert.deepEqual(await x.net.send({ type: 'roll' }), { ok: true });
   await until(() => y.last().game?.turn.phase === 'choose');

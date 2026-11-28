@@ -77,11 +77,22 @@ function assertRolls(g) {
   assert.equal(rollWinner(g.rolls, n), g.first);
   assert.equal(g.turn.active, g.first, 'the turn starts there');
 }
+// Every seat taps Roll for who goes first, round after round, until the game starts. Returns the last answer.
+async function rollOff(id) {
+  let r = await poll(P[0], id);
+  while (r.body.view.game.rollOff) {
+    const o = r.body.view.game.rollOff, who = rollers(o.rounds, o.names.length).filter(i => o.cur[i] === null);
+    for (const i of who) { r = await act(P[i], id, { type: 'firstRoll' }, 0); assert.equal(r.status, 200, JSON.stringify(r.body)); }
+  }
+  return r;
+}
 // Started with seat 0 first (stored as if seat 0 won the roll), so a test knows who rolls.
 async function started(n) {
   const r = await room(n);
-  const s = await act(P[0], r.id, { type: 'START' }, await version(r.id));
+  let s = await act(P[0], r.id, { type: 'START' }, await version(r.id));
   assert.equal(s.status, 200);
+  assert.deepEqual(s.body.view.game, { rollOff: { names: s.body.view.room.seats.map(x => x.name), rounds: [], cur: Array(n).fill(null) } });
+  s = await rollOff(r.id);
   assertRolls(s.body.view.game);
   const rolls = JSON.stringify([[6, ...Array(n - 1).fill(1)]]);
   await db.prepare("UPDATE rooms SET state = json_set(state, '$.game.first', 0, '$.game.turn.active', 0, '$.game.rolls', json(?)) WHERE id = ?").bind(rolls, r.id).run();
@@ -131,8 +142,9 @@ test('create, join, start: a room of up to 8 with a 6-letter code; a 9th is refu
   const bomb = await call(P[9], 'POST', '/api/bomb/rooms', { name: 'B', style: 'gold', decks: 1 });
   assert.equal((await join(P[8], bomb.body.view.room.code)).status, 404);
   assert.equal((await poll(P[9], bomb.body.id)).status, 404);
-  const s = await act(P[0], c.body.id, { type: 'START' }, await version(c.body.id));
-  assert.equal(s.status, 200);
+  assert.equal((await act(P[0], c.body.id, { type: 'START' }, await version(c.body.id))).status, 200);
+  assert.deepEqual((await join(P[8], code)).body, { error: 'conflict', reason: 'started' }, 'no joining during the roll for first');
+  const s = await rollOff(c.body.id);
   const g = s.body.view.game;
   assert.equal(g.players.length, 8);
   assert.equal(g.mode, 'digital');
@@ -268,12 +280,38 @@ test('Skip: any player, only for a seat unseen for a minute; rolls for the rolle
   assert.deepEqual(host.body.view.room.seats.map(s => s.connected), [true, true, true]);
 });
 
-test('who goes first: the server rolls a D6 per seat, ties for the highest roll again, the first seat rolled highest', async () => {
+test('who goes first: each seat taps Roll for its own D6, nothing else until it is decided, away seats rolled for', async () => {
+  const { id } = await room(3);
+  let r = await act(P[0], id, { type: 'START' }, await version(id));
+  assert.equal((await act(P[0], id, { type: 'roll' }, r.body.version)).body.reason, 'not_started');
+  assert.equal((await act(P[1], id, { type: 'done', n: 1, picks: pick() }, 0)).body.reason, 'not_started');
+  assert.equal((await act(P[0], id, { type: 'LEAVE' }, 0)).body.reason, 'started');
+  r = await act(P[1], id, { type: 'firstRoll' }, 0);
+  const o = r.body.view.game.rollOff;
+  assert.ok(o.cur[1] >= 1 && o.cur[1] <= 6 && o.cur[0] === null && o.cur[2] === null, 'only seat 1 rolled');
+  assert.equal((await act(P[1], id, { type: 'firstRoll' }, 0)).body.reason, 'illegal', 'one die each per round');
+  assert.equal((await act(P[0], id, { type: 'skip', seat: 2 }, r.body.version)).body.reason, 'not_away');
+  await away(id, P[2]);
+  await poll(P[0], id);
+  r = await act(P[0], id, { type: 'skip', seat: 2 }, (await poll(P[0], id)).body.version);
+  assert.equal(r.status, 200);
+  assert.ok(r.body.view.game.rollOff.cur[2] >= 1, 'rolled for the away seat');
+  r = await act(P[0], id, { type: 'firstRoll' }, 0);
+  const g = r.body.view.game;
+  if (g.rollOff) { // a tie: only the tied roll again
+    const who = rollers(g.rollOff.rounds, 3);
+    assert.ok(who.length > 1 && g.rollOff.cur.every(d => d === null));
+    for (const i of [0, 1, 2].filter(i => !who.includes(i))) assert.equal((await act(P[i], id, { type: 'firstRoll' }, 0)).body.reason, 'illegal');
+  } else assertRolls(g);
+});
+
+test('who goes first: a D6 per seat, ties for the highest roll again, the first seat rolled highest', async () => {
   // Eight seats tie for the highest about half the time; keep starting rooms until one did.
   let tie = false;
   for (let k = 0; k < 30 && !tie; k++) {
     const { id } = await room(8);
-    const s = await act(P[0], id, { type: 'START' }, await version(id));
+    await act(P[0], id, { type: 'START' }, await version(id));
+    const s = await rollOff(id);
     const g = s.body.view.game, raw = await rawGame(id);
     assertRolls(g);
     assert.deepEqual([raw.first, raw.rolls], [g.first, g.rolls], 'the view shows the stored roll');
@@ -345,7 +383,9 @@ test('a seeded random game to the end through the API, then a rematch and a leav
     assert.equal(r.body.view.room.phase, 'over');
     r = await act(P[n - 1], id, { type: 'REMATCH' }, 0);
     assert.equal(r.body.view.room.phase, 'game');
-    assertRolls(r.body.view.game); // a rematch rolls again for who goes first
+    assert.ok(r.body.view.game.rollOff, 'a rematch rolls again for who goes first');
+    r = await rollOff(id);
+    assertRolls(r.body.view.game);
     assert.deepEqual(r.body.view.game.turn, { n: 1, active: r.body.view.game.first, phase: 'roll', dice: null, picks: [], done: [] });
     assert.equal((await act(P[1], id, { type: 'LEAVE' }, 0)).body.reason, 'started', 'no leaving mid-game');
     if (n === 3) {
