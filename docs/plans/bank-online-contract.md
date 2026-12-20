@@ -1,0 +1,53 @@
+# Bank online: server contract
+
+The HTTP API of Bank's online rooms, for the browser client (`site/bank/index.html`, through Bomb's `site/bomb/ui/net.js` with `base: '/api/bank/rooms'`). The server is `server/rooms.js` with the Bank adapter in `server/bank.js`; the rules are `site/bank/engine.js`; the tables are Bomb's (`migrations/0002_rooms.sql`, no new migration). Tested in `server/bank.test.js` and `tests/bank/engine.test.js`. Built 2026-12-20 on the owner's request: a room code like Crossix, the roller taps Roll on their own turn, everyone sees the dice, and everyone must pass or bank before the next player can roll.
+
+Everything in `bomb-online-contract.md` under **Basics**, **Errors common to every route**, `name`, `code` and `actionId` applies unchanged, with `/api/bank/rooms` in place of `/api/bomb/rooms`. A room's stored state carries `kind: 'bank'`, so a Bank code or id never opens another game's room (404), as in `crossix-online-contract.md`. The differences are below.
+
+## Routes
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/bank/rooms` | `{ name, rounds }` (`rounds` 1 to 99, fixed for the room) | `{ id, version, view }`: a lobby with you in seat 0, the host |
+| `POST /api/bank/rooms/join` | `{ code, name }` | `{ id, version, view }`; 404 no such room; 409 `full` (12 seated) or `started`; already seated: the room as it is |
+| `GET /api/bank/rooms/:id?since=v` | | long poll, held up to 20 s; at timeout it also sends `{ version, view }`, so `connected` stays current |
+| `POST /api/bank/rooms/:id/actions` | `{ action, expect, actionId }` | `{ version, view }`; `LEAVE` answers `{ version, view: null }` |
+
+## The view
+
+```js
+{
+  room: { id, code, phase: 'lobby' | 'game' | 'over', host: 0, rounds, rematch: [seat...], startedAt: null, endedAt: ms | null,
+          seats: [{ name, connected }] },   // connected: polled in the last 60 s
+  game: null
+    | { rollOff: { names, rounds: [[die | null per seat]...], cur: [die | null per seat] } }   // who goes first, as in Crossix
+    | { v: 1, names, rounds, first, firstRolls,          // firstRolls: the roll for first, to show it
+        round, pot, rolls, n,                            // rolls: this round's; n: every roll of the game
+        turn, phase: 'roll' | 'decide' | 'over', dice: [a, b] | null, bust, msg,
+        scores: [...], banked: [null | amount...], decided: [bool...] },
+  you: 0..11
+}
+```
+
+Nothing is secret: the server rolls each pair of dice when the roller taps (`crypto.getRandomValues`), so there is no seed. The roller is `roller(game)` from the engine: the next seat from `turn` that has not banked this round.
+
+## Actions
+
+| Action | Who, when | Expect | Refusals (409) |
+|---|---|---|---|
+| `{ type: 'START' }` | host, lobby, 2 or more seated; opens with the roll for who goes first | any | `started`, `not_host`, `too_few_players` |
+| `{ type: 'firstRoll' }` | a seat still rolling for first with no die this round | any | `illegal`; every game action before it is decided: `not_started` |
+| `{ type: 'roll' }` | the roller, `roll` phase | strict | `stale`, `not_your_turn`, `illegal` |
+| `{ type: 'decide', n, bank }` | a seat still in the round that has not answered roll `n` | any | `stale` (another roll), `illegal` (already answered or banked) |
+| `{ type: 'skip', seat }` | anyone, for another seat not seen for 60 s | strict | `stale`, `not_away`, `illegal` |
+| `{ type: 'REMATCH' }` | over; the new game starts when every seat has voted | any | `not_over` |
+| `{ type: 'LEAVE' }` | lobby or over | any | `started` |
+
+- A roll that does not end the round moves to `decide`: every seat still in answers `bank: false` (pass) or `bank: true` (the bank is added to their score and they sit out the round). The last answer moves back to `roll`. Seats that banked on an earlier roll have nothing to answer.
+- A seven after the third roll, or the last seat banking, ends the round, and the next round starts in the same write (`msg` says how it ended; `bust` is true after a seven until the next roll). After the last round `phase` is `over`.
+- `decide` carries the roll number `n` instead of relying on `expect`, so simultaneous answers all apply and a late one never lands on the next roll.
+- `skip` rolls for the roller in the `roll` phase and passes for a seat in the `decide` phase. There is no timer and no kicking.
+
+## Requests
+
+Per roll with N players still in: 1 roll and up to N answers, each waking N polls, about (N + 1)² requests. A 15-round game for 6 players is roughly 4,000 to 5,000 Worker requests and a few hundred D1 writes, against 100,000 a day of each on the free plan.
