@@ -165,7 +165,11 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 #lobbySeats strong span { font-weight: 400; color: var(--ink2); }
 .pill { padding: 4px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 600; white-space: nowrap; }
 #lobby > .btn, #rejoinBox .btn { width: 100%; margin-top: 10px; }
-#create { margin-top: 6px; }
+#lobby > #startRoom { margin-top: 0; } /* the card above already leaves 14px */
+#joinGroup { margin-top: 14px; } /* a button's margin does not collapse into the card's, so the gap is the card's own */
+#meGroup, #joinGroup { padding-bottom: 6px; } /* the one row is the card's last line: no second helping of padding under it */
+#offSeg[hidden] + #offList { margin-top: 0; }
+#offSeg[hidden] + #offList li:first-child { border-top: 0; }
 #decide .btn { min-height: 54px; font-size: 18px; }
 #waitNote { margin: 0; min-height: 1.4em; }
 #skips { display: grid; gap: 8px; }
