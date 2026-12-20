@@ -6,23 +6,30 @@ import { newGame, roll, decide, roller, validState } from '../../site/bank/engin
 const start = (rounds = 2, first = 1) => newGame({ names: ['Ana', 'Ben', 'Cy'], rounds, first, firstRolls: [[1, 6, 2]] });
 const all = (g, bank = false) => g.decided.reduce((s, d, i) => d ? s : decide(s, i, bank), g);
 
-test('a roll waits for everyone still in to pass or bank before the next player rolls', () => {
+test('the first two rolls ask nothing; from the third, everyone still in passes or banks before the next player rolls', () => {
   let g = start();
   assert.ok(validState(g));
   assert.equal(roller(g), 1, 'the roll-off winner rolls first');
   assert.equal(decide(g, 0, true), g, 'nothing to decide before a roll');
   g = roll(g, [3, 4]);
-  assert.deepEqual([g.pot, g.phase, g.n, g.rolls, g.dice, g.msg], [70, 'decide', 1, 1, [3, 4], 'Ben rolled a safe seven. Plus 70.']);
+  assert.deepEqual([g.pot, g.phase, g.n, g.rolls, g.dice, g.msg, roller(g)], [70, 'roll', 1, 1, [3, 4], 'Ben rolled a safe seven. Plus 70.', 2]);
+  assert.equal(decide(g, 0, true), g, 'no banking on the first two rolls');
+  g = roll(g, [2, 2]);
+  assert.deepEqual([g.pot, g.phase, roller(g)], [74, 'roll', 0], 'safe doubles only add, and the second roll asks nothing either');
+  g = roll(g, [1, 2]);
+  assert.deepEqual([g.pot, g.phase, g.decided], [77, 'decide', [false, false, false]], 'the third roll asks everyone');
   assert.equal(roll(g, [1, 1]), g, 'no roll until everyone has answered');
   g = decide(g, 0, false);
   assert.equal(decide(g, 0, true), g, 'one answer per roll');
   assert.equal(decide(g, 7, true), g, 'not a seat');
   g = decide(g, 2, true);
-  assert.deepEqual([g.scores, g.banked, g.phase], [[0, 0, 70], [null, null, 70], 'decide']);
+  assert.deepEqual([g.scores, g.banked, g.phase], [[0, 0, 77], [null, null, 77], 'decide']);
   g = decide(g, 1, false);
-  assert.deepEqual([g.phase, roller(g)], ['roll', 0], 'Cy banked, so the roll goes past them to Ana');
-  g = roll(g, [2, 2]);
-  assert.deepEqual([g.pot, g.decided], [74, [false, false, true]], 'safe doubles only add; Cy has nothing to decide');
+  assert.deepEqual([g.phase, roller(g)], ['roll', 1]);
+  g = roll(g, [5, 5]);
+  assert.deepEqual([g.pot, g.decided], [154, [false, false, true]], 'Cy banked, so has nothing to decide');
+  g = all(g);
+  assert.deepEqual([g.phase, roller(g)], ['roll', 0], 'and the roll goes past Cy to Ana');
   assert.ok(validState(g));
 });
 
@@ -42,8 +49,10 @@ test('doubles double after three rolls; a seven then ends the round and the next
 });
 
 test('when everyone has banked the round ends; after the last round the game is over', () => {
-  let g = all(roll(start(1), [6, 5]), true);
-  assert.deepEqual([g.phase, g.round, g.scores, g.msg], ['over', 2, [11, 11, 11], 'Everyone banked.']);
+  let g = start(1);
+  for (const d of [[1, 1], [1, 2], [6, 5]]) g = roll(g, d);
+  g = all(g, true);
+  assert.deepEqual([g.phase, g.round, g.scores, g.msg], ['over', 2, [16, 16, 16], 'Everyone banked.']);
   assert.ok(validState(g));
   assert.equal(roll(g, [1, 1]), g);
   assert.equal(decide(g, 0, true), g);

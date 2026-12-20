@@ -95,7 +95,7 @@ test('create, join, start: rounds are the room\'s; 12 seats at most; Bank rooms 
   assert.deepEqual((await act(P[1], c.body.id, { type: 'START' })).body.reason, 'not_host');
 });
 
-test('a game: only the roller rolls, everyone answers before the next roll, the game ends after the last round, rematch', async () => {
+test('a game: only the roller rolls, two rolls ask nothing, then everyone answers before the next roll, the game ends, rematch', async () => {
   const { id, r: first } = await started(3, 1);
   let g = first.body.view.game, r = first;
   assert.ok(validState(g));
@@ -107,30 +107,39 @@ test('a game: only the roller rolls, everyone answers before the next roll, the 
   assert.equal((await act(P[who], id, { type: 'decide', n: 1, bank: true })).body.reason, 'stale', 'nothing to decide yet');
   r = ok(await act(P[who], id, { type: 'roll' }, r.body.version));
   g = r.body.view.game;
-  assert.deepEqual([g.phase, g.n, g.rolls, g.decided, g.pot > 0, g.pot === (g.dice[0] + g.dice[1] === 7 ? 70 : g.dice[0] + g.dice[1])],
-    ['decide', 1, 1, [false, false, false], true, true]);
-  assert.equal((await act(P[(who + 1) % 3], id, { type: 'roll' }, r.body.version)).body.reason, 'illegal', 'no roll until everyone answered');
-  for (const bad of [{ type: 'decide', n: 1 }, { type: 'decide', n: 1, bank: 'yes' }, { type: 'pass' }, { type: 'skip', seat: 12 }]) {
+  assert.deepEqual([g.phase, g.n, g.rolls, roller(g), g.pot === (g.dice[0] + g.dice[1] === 7 ? 70 : g.dice[0] + g.dice[1])],
+    ['roll', 1, 1, other, true], 'the first roll asks nothing: straight to the next roller');
+  assert.equal((await act(P[0], id, { type: 'decide', n: 1, bank: true })).body.reason, 'stale', 'no banking on the first two rolls');
+  r = ok(await act(P[other], id, { type: 'roll' }, r.body.version));
+  assert.equal(r.body.view.game.phase, 'roll');
+  r = ok(await act(P[roller(r.body.view.game)], id, { type: 'roll' }, r.body.version));
+  g = r.body.view.game;
+  assert.deepEqual([g.phase, g.n, g.rolls, g.decided, g.pot > 0], ['decide', 3, 3, [false, false, false], true]);
+  assert.equal((await act(P[roller(g)], id, { type: 'roll' }, r.body.version)).body.reason, 'illegal', 'no roll until everyone answered');
+  for (const bad of [{ type: 'decide', n: 3 }, { type: 'decide', n: 3, bank: 'yes' }, { type: 'pass' }, { type: 'skip', seat: 12 }]) {
     assert.deepEqual((await act(P[0], id, bad)).body, { error: 'invalid', reason: 'action' });
   }
-  assert.equal((await act(P[0], id, { type: 'decide', n: 2, bank: true })).body.reason, 'stale', 'an answer for another roll');
+  assert.equal((await act(P[0], id, { type: 'decide', n: 4, bank: true })).body.reason, 'stale', 'an answer for another roll');
   // A held poll answers as soon as someone decides.
   const waiting = poll(P[2], id, r.body.version);
-  r = ok(await act(P[0], id, { type: 'decide', n: 1, bank: false }, 0));
+  r = ok(await act(P[0], id, { type: 'decide', n: 3, bank: false }, 0));
   assert.deepEqual((await waiting).body.view.game.decided, [true, false, false]);
-  assert.equal((await act(P[0], id, { type: 'decide', n: 1, bank: true })).body.reason, 'illegal', 'one answer per roll');
+  assert.equal((await act(P[0], id, { type: 'decide', n: 3, bank: true })).body.reason, 'illegal', 'one answer per roll');
   assert.equal((await act(P[0], id, { type: 'skip', seat: 1 }, r.body.version)).body.reason, 'not_away');
   await away(id, P[1]);
   r = ok(await act(P[0], id, { type: 'skip', seat: 1 }, (await poll(P[0], id)).body.version));
   assert.deepEqual([r.body.view.game.decided, r.body.view.game.banked], [[true, true, false], [null, null, null]], 'a skip passes for them');
-  r = ok(await act(P[2], id, { type: 'decide', n: 1, bank: true }));
+  r = ok(await act(P[2], id, { type: 'decide', n: 3, bank: true }));
   g = r.body.view.game;
   assert.deepEqual([g.phase, g.banked[2], g.scores[2], roller(g) !== 2], ['roll', g.pot, g.pot, true]);
-  // The others bank after the next roll (a safe roll, so no seven can end it): the only round ends and so does the game.
+  // The next roll is live: a seven ends the only round, and otherwise the others bank and that ends it. Either way the game is over.
+  const banked = g.pot;
   r = ok(await act(P[roller(g)], id, { type: 'roll' }, r.body.version));
-  r = await answerAll(id, r, true);
+  if (r.body.view.game.phase === 'decide') r = await answerAll(id, r, true);
   g = r.body.view.game;
-  assert.deepEqual([g.phase, r.body.view.room.phase, g.msg, g.scores.every(s => s > 0), typeof r.body.view.room.endedAt], ['over', 'over', 'Everyone banked.', true, 'number']);
+  assert.deepEqual([g.phase, r.body.view.room.phase, g.scores[2], typeof r.body.view.room.endedAt], ['over', 'over', banked, 'number']);
+  assert.match(g.msg, g.bust ? /rolled a seven/ : /^Everyone banked\.$/);
+  assert.deepEqual(g.scores.slice(0, 2).every(s => s > 0), !g.bust);
   assert.ok(validState(g));
   assert.equal((await act(P[0], id, { type: 'roll' }, r.body.version)).body.reason, 'illegal');
   for (const i of [0, 1, 2]) r = ok(await act(P[i], id, { type: 'REMATCH' }));
@@ -144,7 +153,7 @@ test('skip in the roll phase rolls for an away roller only; a stored game that i
   const v = (await poll(P[me], id)).body.version;
   assert.equal((await act(P[who], id, { type: 'skip', seat: who }, v)).body.reason, 'illegal', 'never yourself');
   const s = ok(await act(P[me], id, { type: 'skip', seat: who }, v));
-  assert.deepEqual([s.body.view.game.phase, s.body.view.game.n], ['decide', 1]);
+  assert.deepEqual([s.body.view.game.phase, s.body.view.game.n], ['roll', 1]);
   await db.prepare("UPDATE rooms SET state = json_set(state, '$.game.pot', -5) WHERE id = ?").bind(id).run();
   assert.equal((await act(P[me], id, { type: 'decide', n: 1, bank: true })).status, 503);
 });

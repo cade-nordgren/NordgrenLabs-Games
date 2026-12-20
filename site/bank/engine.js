@@ -24,8 +24,8 @@ export function roller(g) {
 
 // ---- The online game (docs/plans/bank-online-contract.md): plain JSON, changed only by roll and decide, which return
 // the same object when the move is not legal now. It keeps the one-phone game's field names (round, pot, rolls, turn,
-// scores, banked, dice, msg, bust) so one screen draws both. After each roll everyone still in must pass or bank
-// (decided) before the next roll. A round that ends moves straight on to the next: msg says how it ended.
+// scores, banked, dice, msg, bust) so one screen draws both. From the third roll of a round on, everyone still in must
+// pass or bank (decided) before the next roll. A round that ends moves straight on to the next: msg says how it ended.
 export const MAX_ONLINE = 12;
 export const MAX_ROUNDS = 99;
 
@@ -59,8 +59,11 @@ export function roll(g, [a, b]) {
     g.msg = g.rolls > 3 && a === b ? `${g.names[who]} rolled doubles. The bank doubled to ${next}.`
       : a + b === 7 ? `${g.names[who]} rolled a safe seven. Plus 70.` : `${g.names[who]} rolled ${a + b}.`;
     g.pot = next;
-    g.phase = 'decide';
-    g.decided = g.banked.map(x => x !== null); // whoever banked earlier has nothing to decide
+    // The first two rolls ask nothing (owner, 2026-12-20): the next roll is safe too, so banking could only lose points.
+    if (g.rolls >= 3) {
+      g.phase = 'decide';
+      g.decided = g.banked.map(x => x !== null); // whoever banked earlier has nothing to decide
+    }
   }
   return g;
 }
