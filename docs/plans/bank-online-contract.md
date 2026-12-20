@@ -1,6 +1,6 @@
 # Bank online: server contract
 
-The HTTP API of Bank's online rooms, for the browser client (`site/bank/index.html`, through Bomb's `site/bomb/ui/net.js` with `base: '/api/bank/rooms'`). The server is `server/rooms.js` with the Bank adapter in `server/bank.js`; the rules are `site/bank/engine.js`; the tables are Bomb's (`migrations/0002_rooms.sql`, no new migration). Tested in `server/bank.test.js` and `tests/bank/engine.test.js`. Built 2026-12-20 on the owner's request: a room code like Crossix, the roller taps Roll on their own turn, everyone sees the dice, and everyone must pass or bank before the next player can roll.
+The HTTP API of Bank's online rooms, for the browser client (`site/bank/index.html`, through Bomb's `site/bomb/ui/net.js` with `base: '/api/bank/rooms'`). The server is `server/rooms.js` with the Bank adapter in `server/bank.js`; the rules are `site/bank/engine.js`; the tables are Bomb's (`migrations/0002_rooms.sql`, no new migration). Tested in `server/bank.test.js` and `tests/bank/engine.test.js`. Built 2026-12-20 on the owner's request: a room code like Crossix, the roller taps Roll on their own turn, everyone sees the dice, and everyone must pass or bank before the next player can roll. The same day the owner dropped the question on the first two rolls of a round.
 
 Everything in `bomb-online-contract.md` under **Basics**, **Errors common to every route**, `name`, `code` and `actionId` applies unchanged, with `/api/bank/rooms` in place of `/api/bomb/rooms`. A room's stored state carries `kind: 'bank'`, so a Bank code or id never opens another game's room (404), as in `crossix-online-contract.md`. The differences are below.
 
@@ -43,7 +43,7 @@ Nothing is secret: the server rolls each pair of dice when the roller taps (`cry
 | `{ type: 'REMATCH' }` | over; the new game starts when every seat has voted | any | `not_over` |
 | `{ type: 'LEAVE' }` | lobby or over | any | `started` |
 
-- A roll that does not end the round moves to `decide`: every seat still in answers `bank: false` (pass) or `bank: true` (the bank is added to their score and they sit out the round). The last answer moves back to `roll`. Seats that banked on an earlier roll have nothing to answer.
+- The first two rolls of a round stay in `roll` and go straight to the next roller: the next roll is safe too, so there is nothing to choose. From the third roll, a roll that does not end the round moves to `decide`: every seat still in answers `bank: false` (pass) or `bank: true` (the bank is added to their score and they sit out the round). The last answer moves back to `roll`. Seats that banked on an earlier roll have nothing to answer.
 - A seven after the third roll, or the last seat banking, ends the round, and the next round starts in the same write (`msg` says how it ended; `bust` is true after a seven until the next roll). After the last round `phase` is `over`.
 - `decide` carries the roll number `n` instead of relying on `expect`, so simultaneous answers all apply and a late one never lands on the next roll.
 - `skip` rolls for the roller in the `roll` phase and passes for a seat in the `decide` phase. There is no timer and no kicking.
