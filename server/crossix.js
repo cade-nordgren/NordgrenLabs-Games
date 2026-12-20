@@ -52,8 +52,9 @@ function finish(g, p, k) {
 // Who goes first: before play, room.game is { rollOff: { names, rounds, cur } } and each player taps Roll on their own
 // phone (firstRoll). cur holds this round's dice so far; once everyone still rolling has one, the round is kept, and
 // when one player has the highest die the real game starts with them first. Ties roll again among the tied.
-const d6 = () => { const a = new Uint8Array(1); do crypto.getRandomValues(a); while (a[0] >= 252); return (a[0] % 6) + 1; };
-function rollFirst(g, k) {
+export const d6 = () => { const a = new Uint8Array(1); do crypto.getRandomValues(a); while (a[0] >= 252); return (a[0] % 6) + 1; };
+const crossixGame = (first, rolls, names) => newGame({ mode: 'digital', names, seed: seed(), first, rolls });
+function rollFirst(g, k, begin) {
   const r = structuredClone(g.rollOff), n = r.names.length, who = rollers(r.rounds, n);
   if (!who.includes(k) || r.cur[k] !== null) return null;
   r.cur[k] = d6();
@@ -61,21 +62,22 @@ function rollFirst(g, k) {
   r.rounds.push(r.cur.map((d, i) => who.includes(i) ? d : null));
   r.cur = r.names.map(() => null);
   const w = rollWinner(r.rounds, n);
-  return w === null ? { rollOff: r } : newGame({ mode: 'digital', names: r.names, seed: seed(), first: w, rolls: r.rounds });
+  return w === null ? { rollOff: r } : begin(w, r.rounds, r.names);
 }
-function applyRollOff(room, next, seat, a, cur) {
+// begin(first, rounds, names) is the game that starts once it is decided: Crossix's here, Bank's from bank.js.
+export function applyRollOff(room, next, seat, a, cur, begin = crossixGame) {
   let game = null;
-  if (a.type === 'firstRoll') game = rollFirst(room.game, seat);
+  if (a.type === 'firstRoll') game = rollFirst(room.game, seat, begin);
   else if (a.type === 'skip') { // anyone rolls for a phone that has not polled for a minute
     if (a.seat === seat || !room.seats[a.seat]) return 'illegal';
     if (cur.view.room.seats[a.seat].connected) return 'not_away';
-    game = rollFirst(room.game, a.seat);
+    game = rollFirst(room.game, a.seat, begin);
   } else return 'not_started';
   if (!game) return 'illegal';
   next.game = game;
   return next;
 }
-function okRollOff(r) {
+export function okRollOff(r) {
   if (!r || !Array.isArray(r.names) || r.names.length < 2) return false;
   const n = r.names.length;
   if (!r.names.every(x => typeof x === 'string' && x.length <= 40)) return false;

@@ -1,0 +1,150 @@
+// Bank online rooms through the real Worker against a real local D1, the same harness as crossix.test.js: a throwaway
+// key pair, hand-signed tokens (one per person), and no network.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { getPlatformProxy } from 'wrangler';
+import worker from './worker.js';
+import { timing } from './rooms.js';
+import { validState, roller } from '../site/bank/engine.js';
+
+const ISSUER = 'https://clerk.nordgrenlabs.com';
+const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+function token(person) {
+  const t = Math.floor(Date.now() / 1000);
+  const data = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: ISSUER, azp: 'https://games.nordgrenlabs.com', sub: 'user_x', sid: 's', iat: t - 10, exp: t + 600, nl_person_id: person })}`;
+  return `${data}.${crypto.sign('sha256', Buffer.from(data), privateKey).toString('base64url')}`;
+}
+const P = Array.from({ length: 14 }, () => crypto.randomUUID());
+
+const dir = path.join(os.tmpdir(), `games-bank-test-${crypto.randomUUID()}`);
+let proxy, env, db;
+before(async () => {
+  proxy = await getPlatformProxy({ configPath: '../wrangler.jsonc', environment: 'dev', persist: { path: dir } });
+  db = proxy.env.DB;
+  for (const file of ['0001_saves.sql', '0002_rooms.sql']) {
+    const sql = readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8').replace(/^--.*$/gm, '');
+    await db.batch(sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
+  }
+  env = { ...proxy.env, CLERK_PUBLISHABLE_KEY: 'pk_test_games', CLERK_JWT_KEY: publicKey.export({ type: 'spki', format: 'pem' }), CLERK_ISSUER: ISSUER };
+  globalThis.fetch = () => { throw new Error('network call attempted'); };
+  Object.assign(timing, { hold: 300, interval: 30 });
+});
+after(async () => {
+  await proxy.dispose();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const BASE = '/api/bank/rooms';
+async function call(person, method, url, body) {
+  const res = await worker.fetch(new Request(`https://games.nordgrenlabs.com${url}`, {
+    method, headers: { authorization: `Bearer ${token(person)}` }, body: body === undefined ? undefined : JSON.stringify(body),
+  }), env);
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null, text };
+}
+const create = (p, rounds = 2, name = 'Host') => call(p, 'POST', BASE, { name, rounds });
+const join = (p, code, name = 'Guest') => call(p, 'POST', `${BASE}/join`, { code, name });
+const poll = (p, id, since) => call(p, 'GET', `${BASE}/${id}${since === undefined ? '' : `?since=${since}`}`);
+const act = (p, id, action, expect = 0, actionId = crypto.randomUUID()) => call(p, 'POST', `${BASE}/${id}/actions`, { action, expect, actionId });
+const away = (id, p) => db.prepare('UPDATE room_members SET seen = ? WHERE room_id = ? AND person_id = ?').bind(Date.now() - 61000, id, p).run();
+const ok = r => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r; };
+
+// A started game of n seats: everyone taps Roll for who goes first until one wins. Returns the room and the last view.
+async function started(n, rounds = 2) {
+  const c = ok(await create(P[0], rounds));
+  const id = c.body.id;
+  for (let i = 1; i < n; i++) ok(await join(P[i], c.body.view.room.code, `P${i}`));
+  let r = ok(await act(P[0], id, { type: 'START' }));
+  assert.deepEqual(r.body.view.game, { rollOff: { names: r.body.view.room.seats.map(s => s.name), rounds: [], cur: Array(n).fill(null) } });
+  assert.equal((await act(P[0], id, { type: 'roll' }, r.body.version)).body.reason, 'not_started', 'no game roll before first is decided');
+  while (r.body.view.game.rollOff) {
+    const o = r.body.view.game.rollOff, i = o.cur.findIndex((d, k) => d === null && (o.rounds.at(-1)?.[k] ?? 1) !== null
+      && (!o.rounds.length || o.rounds.at(-1)[k] === Math.max(...o.rounds.at(-1).filter(x => x !== null))));
+    r = ok(await act(P[i], id, { type: 'firstRoll' }));
+  }
+  return { id, r };
+}
+// Every seat that still has to answer the roll passes (or banks); returns the last answer.
+async function answerAll(id, r, bank = false) {
+  const g = r.body.view.game;
+  for (let i = 0; i < g.decided.length; i++) if (!g.decided[i]) r = ok(await act(P[i], id, { type: 'decide', n: g.n, bank }));
+  return r;
+}
+
+test('create, join, start: rounds are the room\'s; 12 seats at most; Bank rooms never mix with other games', async () => {
+  assert.deepEqual((await call(P[0], 'POST', BASE, { name: 'Ana' })).body, { error: 'invalid', reason: 'rounds' });
+  assert.deepEqual((await create(P[0], 100)).body, { error: 'invalid', reason: 'rounds' });
+  const c = ok(await create(P[0], 15, ' Ana '));
+  assert.deepEqual(c.body.view, {
+    room: { id: c.body.id, code: c.body.view.room.code, phase: 'lobby', host: 0, rounds: 15, rematch: [], startedAt: null, endedAt: null,
+      seats: [{ name: 'Ana', connected: true }] },
+    game: null, you: 0,
+  });
+  const code = c.body.view.room.code;
+  for (let i = 1; i < 12; i++) assert.equal(ok(await join(P[i], code.toLowerCase(), `P${i}`)).body.view.you, i);
+  assert.deepEqual((await join(P[12], code)).body, { error: 'conflict', reason: 'full' });
+  assert.equal((await call(P[12], 'POST', '/api/crossix/rooms/join', { code, name: 'B' })).status, 404);
+  assert.equal((await call(P[0], 'GET', `/api/crossix/rooms/${c.body.id}`)).status, 404);
+  assert.equal((await call(P[0], 'GET', `/api/bomb/rooms/${c.body.id}`)).status, 404);
+  assert.equal((await poll(P[13], c.body.id)).status, 404, 'not seated: no such room');
+  assert.deepEqual((await act(P[1], c.body.id, { type: 'START' })).body.reason, 'not_host');
+});
+
+test('a game: only the roller rolls, everyone answers before the next roll, the game ends after the last round, rematch', async () => {
+  const { id, r: first } = await started(3, 1);
+  let g = first.body.view.game, r = first;
+  assert.ok(validState(g));
+  assert.deepEqual([g.round, g.rounds, g.phase, roller(g), g.firstRolls.length >= 1], [1, 1, 'roll', g.first, true]);
+  for (const p of P) assert.ok(!first.text.includes(p), 'no person id in a view');
+  const who = roller(g), other = (who + 1) % 3;
+  assert.equal((await act(P[other], id, { type: 'roll' }, r.body.version)).body.reason, 'not_your_turn');
+  assert.equal((await act(P[who], id, { type: 'roll' }, r.body.version - 1)).body.reason, 'stale');
+  assert.equal((await act(P[who], id, { type: 'decide', n: 1, bank: true })).body.reason, 'stale', 'nothing to decide yet');
+  r = ok(await act(P[who], id, { type: 'roll' }, r.body.version));
+  g = r.body.view.game;
+  assert.deepEqual([g.phase, g.n, g.rolls, g.decided, g.pot > 0, g.pot === (g.dice[0] + g.dice[1] === 7 ? 70 : g.dice[0] + g.dice[1])],
+    ['decide', 1, 1, [false, false, false], true, true]);
+  assert.equal((await act(P[(who + 1) % 3], id, { type: 'roll' }, r.body.version)).body.reason, 'illegal', 'no roll until everyone answered');
+  for (const bad of [{ type: 'decide', n: 1 }, { type: 'decide', n: 1, bank: 'yes' }, { type: 'pass' }, { type: 'skip', seat: 12 }]) {
+    assert.deepEqual((await act(P[0], id, bad)).body, { error: 'invalid', reason: 'action' });
+  }
+  assert.equal((await act(P[0], id, { type: 'decide', n: 2, bank: true })).body.reason, 'stale', 'an answer for another roll');
+  // A held poll answers as soon as someone decides.
+  const waiting = poll(P[2], id, r.body.version);
+  r = ok(await act(P[0], id, { type: 'decide', n: 1, bank: false }, 0));
+  assert.deepEqual((await waiting).body.view.game.decided, [true, false, false]);
+  assert.equal((await act(P[0], id, { type: 'decide', n: 1, bank: true })).body.reason, 'illegal', 'one answer per roll');
+  assert.equal((await act(P[0], id, { type: 'skip', seat: 1 }, r.body.version)).body.reason, 'not_away');
+  await away(id, P[1]);
+  r = ok(await act(P[0], id, { type: 'skip', seat: 1 }, (await poll(P[0], id)).body.version));
+  assert.deepEqual([r.body.view.game.decided, r.body.view.game.banked], [[true, true, false], [null, null, null]], 'a skip passes for them');
+  r = ok(await act(P[2], id, { type: 'decide', n: 1, bank: true }));
+  g = r.body.view.game;
+  assert.deepEqual([g.phase, g.banked[2], g.scores[2], roller(g) !== 2], ['roll', g.pot, g.pot, true]);
+  // The others bank after the next roll (a safe roll, so no seven can end it): the only round ends and so does the game.
+  r = ok(await act(P[roller(g)], id, { type: 'roll' }, r.body.version));
+  r = await answerAll(id, r, true);
+  g = r.body.view.game;
+  assert.deepEqual([g.phase, r.body.view.room.phase, g.msg, g.scores.every(s => s > 0), typeof r.body.view.room.endedAt], ['over', 'over', 'Everyone banked.', true, 'number']);
+  assert.ok(validState(g));
+  assert.equal((await act(P[0], id, { type: 'roll' }, r.body.version)).body.reason, 'illegal');
+  for (const i of [0, 1, 2]) r = ok(await act(P[i], id, { type: 'REMATCH' }));
+  assert.deepEqual(r.body.view.game.rollOff.cur, [null, null, null], 'a rematch rolls for first again');
+});
+
+test('skip in the roll phase rolls for an away roller only; a stored game that is not a game is refused', async () => {
+  const { id, r } = await started(2);
+  const who = roller(r.body.view.game), me = 1 - who;
+  await away(id, P[who]);
+  const v = (await poll(P[me], id)).body.version;
+  assert.equal((await act(P[who], id, { type: 'skip', seat: who }, v)).body.reason, 'illegal', 'never yourself');
+  const s = ok(await act(P[me], id, { type: 'skip', seat: who }, v));
+  assert.deepEqual([s.body.view.game.phase, s.body.view.game.n], ['decide', 1]);
+  await db.prepare("UPDATE rooms SET state = json_set(state, '$.game.pot', -5) WHERE id = ?").bind(id).run();
+  assert.equal((await act(P[me], id, { type: 'decide', n: 1, bank: true })).status, 503);
+});
