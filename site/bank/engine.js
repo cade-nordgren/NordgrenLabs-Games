@@ -60,7 +60,8 @@ export function roll(g, [a, b]) {
       : a + b === 7 ? `${g.names[who]} rolled a safe seven. Plus 70.` : `${g.names[who]} rolled ${a + b}.`;
     g.pot = next;
     // The first two rolls ask nothing (owner, 2026-12-20): the next roll is safe too, so banking could only lose points.
-    if (g.rolls >= 3) {
+    // Nor is the last player in ever asked: rolling again is their answer, and they may bank instead (decide below).
+    if (g.rolls >= 3 && g.banked.filter(x => x === null).length > 1) {
       g.phase = 'decide';
       g.decided = g.banked.map(x => x !== null); // whoever banked earlier has nothing to decide
     }
@@ -69,12 +70,15 @@ export function roll(g, [a, b]) {
 }
 
 export function decide(g, seat, bank) {
-  if (g.phase !== 'decide' || g.decided[seat] !== false) return g;
+  const left = s => s.banked.filter(x => x === null).length;
+  // The last player in banks between their own rolls, from the third roll on; they are never asked to continue.
+  const last = g.phase === 'roll' && bank && g.rolls >= 3 && left(g) === 1 && g.banked[seat] === null;
+  if (!last && (g.phase !== 'decide' || g.decided[seat] !== false)) return g;
   g = structuredClone(g);
   g.decided[seat] = true;
   if (bank) { g.scores[seat] += g.pot; g.banked[seat] = g.pot; }
-  if (g.banked.every(x => x !== null)) { g.msg = 'Everyone banked.'; endRound(g); }
-  else if (g.decided.every(Boolean)) g.phase = 'roll';
+  if (!left(g)) { g.msg = 'Everyone banked.'; endRound(g); }
+  else if (left(g) === 1 || g.decided.every(Boolean)) g.phase = 'roll'; // one left: no need to wait for their answer
   return g;
 }
 

@@ -8,7 +8,7 @@ import { CROSSIX, applyRollOff, okRollOff, d6 } from './crossix.js';
 function parse(a) {
   if (!a || typeof a !== 'object' || typeof a.type !== 'string') return null;
   switch (a.type) {
-    case 'START': case 'LEAVE': case 'REMATCH': case 'roll': case 'firstRoll': return { type: a.type };
+    case 'START': case 'LEAVE': case 'REMATCH': case 'roll': case 'firstRoll': case 'undo': return { type: a.type };
     case 'decide': return isInt(a.n, 1, 1e6) && typeof a.bank === 'boolean' ? { type: a.type, n: a.n, bank: a.bank } : null;
     case 'skip': return isInt(a.seat, 0, MAX_ONLINE - 1) ? { type: a.type, seat: a.seat } : null;
     default: return null;
@@ -19,7 +19,9 @@ function apply(room, next, seat, a, cur) {
   const g = room.game;
   if (!g) return 'not_started';
   if (g.rollOff) {
-    return applyRollOff(room, next, seat, a, cur, (first, firstRolls, names) => newGame({ names, rounds: room.rounds, first, firstRolls }));
+    const r = applyRollOff(room, next, seat, a, cur, (first, firstRolls, names) => newGame({ names, rounds: room.rounds, first, firstRolls }));
+    if (typeof r !== 'string') r.undo = []; // a new game never undoes into the last one
+    return r;
   }
   let game = g;
   switch (a.type) {
@@ -30,10 +32,16 @@ function apply(room, next, seat, a, cur) {
       break;
     // A decision names the roll it is for, so a late one never lands on the next roll.
     case 'decide':
-      if (a.n !== g.n || g.phase !== 'decide') return 'stale';
+      if (a.n !== g.n) return 'stale';
       game = decide(g, seat, a.bank);
       break;
-    // Any player moves the game past a phone that has not polled for a minute: rolls for them, or passes for them.
+    // The host takes back answers (a mistaken bank, a continue) one at a time, back to the last roll and never over
+    // it: dice stay rolled, as with on-screen dice on one phone. room.undo holds the games before each answer.
+    case 'undo':
+      if (seat !== 0) return 'not_host';
+      if (!room.undo?.length || !validState(room.undo.at(-1))) return 'illegal';
+      return Object.assign(next, { game: room.undo.at(-1), undo: room.undo.slice(0, -1), endedAt: null, rematch: [] });
+    // Any player moves the game past a phone that has not polled for a minute: rolls for them, or continues for them.
     case 'skip': {
       const k = a.seat;
       if (k === seat || !room.seats[k]) return 'illegal';
@@ -46,6 +54,7 @@ function apply(room, next, seat, a, cur) {
   }
   if (game === g) return 'illegal';
   next.game = game;
+  next.undo = game.n === g.n ? [...(room.undo || []), g] : []; // a roll empties it
   if (game.phase === 'over') next.endedAt = Date.now();
   return next;
 }
@@ -54,7 +63,7 @@ export const BANK = {
   kind: 'bank', max: MAX_ONLINE,
   seat: () => ({}),
   settings: body => isInt(body.rounds, 1, MAX_ROUNDS) ? { rounds: body.rounds } : 'rounds',
-  roomView: room => ({ rounds: room.rounds }),
+  roomView: room => ({ rounds: room.rounds, canUndo: !!room.game && !room.game.rollOff && !!room.undo?.length }),
   seatView: () => ({}),
   parse,
   anyVersion: new Set(['decide', 'firstRoll']), // a player's own answer (or first-player die) does not depend on anyone else's

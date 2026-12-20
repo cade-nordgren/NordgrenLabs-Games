@@ -17,7 +17,7 @@ Everything in `bomb-online-contract.md` under **Basics**, **Errors common to eve
 
 ```js
 {
-  room: { id, code, phase: 'lobby' | 'game' | 'over', host: 0, rounds, rematch: [seat...], startedAt: null, endedAt: ms | null,
+  room: { id, code, phase: 'lobby' | 'game' | 'over', host: 0, rounds, canUndo, rematch: [seat...], startedAt: null, endedAt: ms | null,
           seats: [{ name, connected }] },   // connected: polled in the last 60 s
   game: null
     | { rollOff: { names, rounds: [[die | null per seat]...], cur: [die | null per seat] } }   // who goes first, as in Crossix
@@ -38,7 +38,8 @@ Nothing is secret: the server rolls each pair of dice when the roller taps (`cry
 | `{ type: 'START' }` | host, lobby, 2 or more seated; opens with the roll for who goes first | any | `started`, `not_host`, `too_few_players` |
 | `{ type: 'firstRoll' }` | a seat still rolling for first with no die this round | any | `illegal`; every game action before it is decided: `not_started` |
 | `{ type: 'roll' }` | the roller, `roll` phase | strict | `stale`, `not_your_turn`, `illegal` |
-| `{ type: 'decide', n, bank }` | a seat still in the round that has not answered roll `n` | any | `stale` (another roll), `illegal` (already answered or banked) |
+| `{ type: 'decide', n, bank }` | a seat still in the round that has not answered roll `n`; or the last seat in, banking between its own rolls | any | `stale` (another roll), `illegal` (already answered or banked, or nothing to answer) |
+| `{ type: 'undo' }` | the host, while `room.canUndo` | strict | `stale`, `not_host`, `illegal` (nothing since the last roll) |
 | `{ type: 'skip', seat }` | anyone, for another seat not seen for 60 s | strict | `stale`, `not_away`, `illegal` |
 | `{ type: 'REMATCH' }` | over; the new game starts when every seat has voted | any | `not_over` |
 | `{ type: 'LEAVE' }` | lobby or over | any | `started` |
@@ -46,7 +47,9 @@ Nothing is secret: the server rolls each pair of dice when the roller taps (`cry
 - The first two rolls of a round stay in `roll` and go straight to the next roller: the next roll is safe too, so there is nothing to choose. From the third roll, a roll that does not end the round moves to `decide`: every seat still in answers `bank: false` (pass) or `bank: true` (the bank is added to their score and they sit out the round). The last answer moves back to `roll`. Seats that banked on an earlier roll have nothing to answer.
 - A seven after the third roll, or the last seat banking, ends the round, and the next round starts in the same write (`msg` says how it ended; `bust` is true after a seven until the next roll). After the last round `phase` is `over`.
 - `decide` carries the roll number `n` instead of relying on `expect`, so simultaneous answers all apply and a late one never lands on the next roll.
-- `skip` rolls for the roller in the `roll` phase and passes for a seat in the `decide` phase. There is no timer and no kicking.
+- `skip` rolls for the roller in the `roll` phase and continues (passes) for a seat in the `decide` phase. There is no timer and no kicking.
+- The last seat in is never asked (owner, 2026-12-20): once one seat is left the phase is `roll` whether or not it has answered, its own rolls go back to `roll`, and from the third roll on it may send `decide` with `bank: true` in the `roll` phase. The screens call `bank: false` Continue.
+- `undo` (owner, 2026-12-20) puts back the game as it was before the last answer, one answer at a time, back to the last roll and never over it (a roll empties the stack, so dice are never rolled again). It can bring back a round, or the game, that the last bank ended. The stack is `undo` in the room's stored state, never in a view; `room.canUndo` says whether there is anything on it.
 
 ## Requests
 
