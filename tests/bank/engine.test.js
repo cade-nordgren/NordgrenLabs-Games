@@ -48,6 +48,23 @@ test('doubles double after three rolls; a seven then ends the round and the next
   assert.ok(validState(g));
 });
 
+test('the last player in is never asked: they roll again, or bank instead', () => {
+  let g = start();
+  for (const d of [[1, 2], [1, 3], [2, 3]]) g = roll(g, d);
+  g = decide(g, 0, true);
+  g = decide(g, 1, true);
+  assert.deepEqual([g.phase, roller(g), g.banked], ['roll', 2, [12, 12, null]], 'only Cy is left, so nobody waits for an answer');
+  assert.equal(decide(g, 0, true), g, 'a banked player has nothing to bank');
+  assert.equal(decide(g, 2, false), g, 'continuing is just rolling');
+  const on = roll(g, [3, 3]);
+  assert.deepEqual([on.phase, on.pot, roller(on)], ['roll', 24, 2], 'no question after their own roll either');
+  const out = decide(on, 2, true);
+  assert.deepEqual([out.round, out.scores, out.msg], [2, [12, 12, 24], 'Everyone banked.']);
+  assert.ok(validState(g) && validState(on) && validState(out));
+  const early = roll(roll({ ...start(), banked: [0, null, 0] }, [1, 1]), [1, 2]);
+  assert.equal(decide(early, 1, true), early, 'not before the third roll');
+});
+
 test('when everyone has banked the round ends; after the last round the game is over', () => {
   let g = start(1);
   for (const d of [[1, 1], [1, 2], [6, 5]]) g = roll(g, d);

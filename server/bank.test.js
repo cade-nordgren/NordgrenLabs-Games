@@ -81,7 +81,7 @@ test('create, join, start: rounds are the room\'s; 12 seats at most; Bank rooms 
   assert.deepEqual((await create(P[0], 100)).body, { error: 'invalid', reason: 'rounds' });
   const c = ok(await create(P[0], 15, ' Ana '));
   assert.deepEqual(c.body.view, {
-    room: { id: c.body.id, code: c.body.view.room.code, phase: 'lobby', host: 0, rounds: 15, rematch: [], startedAt: null, endedAt: null,
+    room: { id: c.body.id, code: c.body.view.room.code, phase: 'lobby', host: 0, rounds: 15, canUndo: false, rematch: [], startedAt: null, endedAt: null,
       seats: [{ name: 'Ana', connected: true }] },
     game: null, you: 0,
   });
@@ -109,7 +109,7 @@ test('a game: only the roller rolls, two rolls ask nothing, then everyone answer
   g = r.body.view.game;
   assert.deepEqual([g.phase, g.n, g.rolls, roller(g), g.pot === (g.dice[0] + g.dice[1] === 7 ? 70 : g.dice[0] + g.dice[1])],
     ['roll', 1, 1, other, true], 'the first roll asks nothing: straight to the next roller');
-  assert.equal((await act(P[0], id, { type: 'decide', n: 1, bank: true })).body.reason, 'stale', 'no banking on the first two rolls');
+  assert.equal((await act(P[0], id, { type: 'decide', n: 1, bank: true })).body.reason, 'illegal', 'no banking on the first two rolls');
   r = ok(await act(P[other], id, { type: 'roll' }, r.body.version));
   assert.equal(r.body.view.game.phase, 'roll');
   r = ok(await act(P[roller(r.body.view.game)], id, { type: 'roll' }, r.body.version));
@@ -124,6 +124,13 @@ test('a game: only the roller rolls, two rolls ask nothing, then everyone answer
   const waiting = poll(P[2], id, r.body.version);
   r = ok(await act(P[0], id, { type: 'decide', n: 3, bank: false }, 0));
   assert.deepEqual((await waiting).body.view.game.decided, [true, false, false]);
+  // The host takes back the last answer, never a roll.
+  assert.equal(r.body.view.room.canUndo, true);
+  assert.equal((await act(P[1], id, { type: 'undo' }, r.body.version)).body.reason, 'not_host');
+  r = ok(await act(P[0], id, { type: 'undo' }, r.body.version));
+  assert.deepEqual([r.body.view.game.decided, r.body.view.room.canUndo], [[false, false, false], false]);
+  assert.equal((await act(P[0], id, { type: 'undo' }, r.body.version)).body.reason, 'illegal', 'never back over a roll');
+  r = ok(await act(P[0], id, { type: 'decide', n: 3, bank: false }));
   assert.equal((await act(P[0], id, { type: 'decide', n: 3, bank: true })).body.reason, 'illegal', 'one answer per roll');
   assert.equal((await act(P[0], id, { type: 'skip', seat: 1 }, r.body.version)).body.reason, 'not_away');
   await away(id, P[1]);
@@ -140,10 +147,19 @@ test('a game: only the roller rolls, two rolls ask nothing, then everyone answer
   assert.deepEqual([g.phase, r.body.view.room.phase, g.scores[2], typeof r.body.view.room.endedAt], ['over', 'over', banked, 'number']);
   assert.match(g.msg, g.bust ? /rolled a seven/ : /^Everyone banked\.$/);
   assert.deepEqual(g.scores.slice(0, 2).every(s => s > 0), !g.bust);
+  if (g.bust) assert.equal((await act(P[0], id, { type: 'undo' }, r.body.version)).body.reason, 'illegal', 'a seven stands');
+  else { // seat 0 banked, which left seat 1 the last one in: never asked, banked between rolls. The host takes that back.
+    const u = ok(await act(P[0], id, { type: 'undo' }, r.body.version));
+    assert.deepEqual([u.body.view.room.phase, u.body.view.game.phase, u.body.view.room.endedAt, u.body.view.game.banked[1]], ['game', 'roll', null, null]);
+    r = ok(await act(P[1], id, { type: 'decide', n: u.body.view.game.n, bank: true }));
+    assert.equal(r.body.view.game.phase, 'over');
+  }
   assert.ok(validState(g));
   assert.equal((await act(P[0], id, { type: 'roll' }, r.body.version)).body.reason, 'illegal');
   for (const i of [0, 1, 2]) r = ok(await act(P[i], id, { type: 'REMATCH' }));
   assert.deepEqual(r.body.view.game.rollOff.cur, [null, null, null], 'a rematch rolls for first again');
+  assert.equal(r.body.view.room.canUndo, false, 'and nothing of the last game can be undone');
+  assert.equal((await act(P[0], id, { type: 'undo' }, r.body.version)).body.reason, 'not_started');
 });
 
 test('skip in the roll phase rolls for an away roller only; a stored game that is not a game is refused', async () => {

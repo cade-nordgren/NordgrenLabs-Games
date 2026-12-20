@@ -70,6 +70,7 @@ details li + li { margin-top: 6px; }
 /* Settings */
 .appearance { display: flex; align-items: center; gap: 12px; }
 .appearance .segmented { flex: 1; }
+#sortSeg button { font-size: 14px; padding-inline: 4px; } /* three labels, each on one line at 375px */
 #settingsDone { margin-top: 10px; }
 
 /* Game */
@@ -96,6 +97,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 .name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gap { display: block; font-size: 13px; color: var(--ink2); }
 .row.lead .gap { color: var(--accent); }
+.row.banked .name { color: var(--good); } /* out of the round with their points */
 .pts { text-align: right; font-variant-numeric: tabular-nums; }
 .score { display: block; font: 700 23px/1.15 var(--num); }
 .proj { display: block; font: 600 14px var(--num); color: var(--ink2); }
@@ -145,7 +147,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 #off .btn { margin-top: 10px; }
 #off .btn:not(.primary) { width: 100%; }
 
-/* Online: the room lobby (Crossix's), the Pass and Bank answer under the dice, and the Reconnecting pill. */
+/* Online: the room lobby (Crossix's), the Continue and Bank answer under the dice, and the Reconnecting pill. */
 .field { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; margin-top: 8px; }
 .field input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-size: 17px; }
 .field input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
@@ -171,6 +173,12 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 #offSeg[hidden] + #offList { margin-top: 0; }
 #offSeg[hidden] + #offList li:first-child { border-top: 0; }
 #decide .btn { min-height: 54px; font-size: 18px; }
+#bankMe { flex: 1.5; padding: 0 8px; font-size: 16px; white-space: nowrap; } /* "Hold to bank 1024" on one line beside Continue */
+/* Hold to bank: a lighter fill runs across the button while it is held, and runs back if it is let go early. */
+.hold { position: relative; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .15s; }
+.hold::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(255, 255, 255, .34); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
+.hold.holding { transform: scale(.97); }
+.hold.holding::before { transform: scaleX(1); transition: transform var(--hold) linear; }
 #waitNote { margin: 0; min-height: 1.4em; }
 #skips { display: grid; gap: 8px; }
 .stat { text-align: center; font-size: 13px; font-weight: 600; color: var(--ink2); }
@@ -217,6 +225,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
      and the dock's padding, turn line and gaps. */
   .dock { flex: 0 0 min(340px, 48%); align-self: flex-end; bottom: max(12px, env(safe-area-inset-bottom)); padding: 8px; --dock-rest: 206px; }
   #turn { margin-top: 0; font-size: 18px; } /* 3 keys of 44px plus --dock-rest now fit a 350px tall screen */
+  .dock:has(#decide:not([hidden])) #turn { display: none; } /* the last one in has Roll and Bank: the name line would push the dock under the menu */
   /* Square keys do not fit beside a phone's short side: keys take what is left under the Undo circle, at least 44px. */
   .key { aspect-ratio: auto; height: clamp(44px, calc((100dvh - max(12px, env(safe-area-inset-bottom)) - var(--dock-rest)) / 3), 74px); }
 }
@@ -329,7 +338,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
         <li>From the fourth roll on, a seven ends the round and empties the bank. Doubles double it.</li>
         <li>Between rolls, anyone can bank: the bank is added to their score and they sit out until the next round.</li>
         <li>Highest score after the last round wins.</li>
-        <li>Online, everyone plays on their own phone. The roller taps Roll and everyone sees the dice. The first two rolls of a round go straight on; from the third roll, everyone still in taps Pass or Bank before the next player can roll.</li>
+        <li>Online, everyone plays on their own phone. The roller taps Roll and everyone sees the dice. The first two rolls of a round go straight on; from the third roll, everyone still in taps Continue or holds Bank before the next player can roll. The last player in just rolls on, or holds Bank. The host can undo an answer, but never a roll.</li>
       </ul>
     </details>
   </main>
@@ -396,8 +405,8 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
       <div id="keypad"></div>
       <button class="btn primary" id="roll">Roll</button>
       <div class="pair" id="decide" hidden>
-        <button class="btn" id="pass">Pass</button>
-        <button class="btn primary" id="bankMe">Bank</button>
+        <button class="btn" id="pass">Continue</button>
+        <button class="btn primary hold" id="bankMe">Hold to bank</button>
       </div>
       <p class="note center" id="waitNote" role="status" hidden></p>
       <div id="skips" hidden></div>
@@ -447,6 +456,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
     <div class="segmented" id="sortSeg" role="group" aria-labelledby="sortTitle">
       <button value="score">Banked points</button>
       <button value="potential">If banked now</button>
+      <button value="order">Roll order</button>
     </div>
     <div class="account" id="account" hidden><h3>Account</h3></div>
     <button class="btn" id="settingsDone">Done</button>
@@ -509,9 +519,9 @@ try {
 } catch {}
 if (S.play !== 'online') S.play = 'phone';
 if (typeof S.myName !== 'string') S.myName = '';
-// An online game lives on the server and S shows the room's players and rounds meanwhile: nothing is autosaved then,
-// so this phone's own roster and game are still here afterwards.
-const save = () => { if (inRoom()) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+// An online game lives on the server and S shows the room's players and rounds meanwhile: what is autosaved then is
+// this phone's own roster and game (O.local) with the settings as they are now, so both are still here afterwards.
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(inRoom() ? { ...S, ...O.local } : S)); } catch {} };
 // A signed-in name can arrive later: pre-fill it only into an empty roster before any game. Until then the roster shows
 // a placeholder row (renderSetup), which this render removes either way.
 NL.ready.then(i => {
@@ -548,7 +558,7 @@ function start() {
 
 // g.turn is the roller, so starting it at the winner keeps the rotation, Undo and saves right with no extra field.
 function begin(first) {
-  S.g = { round: 1, pot: 0, rolls: 0, turn: first, ended: false, bust: false, msg: '', dice: null,
+  S.g = { round: 1, pot: 0, rolls: 0, turn: first, first, ended: false, bust: false, msg: '', dice: null,
           scores: S.names.map(() => 0), banked: S.names.map(() => null) };
   S.off = null;
   scrollTo(0, 0);
@@ -828,7 +838,6 @@ function renderLobby() {
   $('seatCount').textContent = `${n} of ${MAX_ONLINE} seated`;
   $('lobbySeats').replaceChildren(...r.seats.map((s, i) => {
     const li = el('li'), name = el('strong', '', s.name);
-    if (i === v.you) name.append(el('span', '', ' (you)'));
     li.append(name, el('span', 'pill', i === r.host ? 'Host' : s.connected ? 'Ready' : 'Away'));
     return li;
   }));
@@ -865,7 +874,7 @@ function renderOnlineOff() {
   for (const id of ['offSeg', 'offPad', 'offReset', 'offBack']) $(id).hidden = true;
   $('offList').replaceChildren(...o.names.map((n, i) => {
     const li = el('li', (done ? o.win === i : i === you && who.includes(i)) ? 'now' : done || who.includes(i) ? '' : 'out');
-    li.append(el('span', 'name', i === you ? `${n} (you)` : n));
+    li.append(el('span', 'name', n));
     if (todo.includes(i) && i !== you && !seats[i]?.connected) {
       const b = el('button', 'btn', 'Roll for them');
       b.setAttribute('aria-label', `Roll for ${n}, who is away`);
@@ -891,25 +900,29 @@ function renderOnlineOff() {
   $('offGo').hidden = !done;
 }
 
-// The dock under the dice, online: Pass or Bank after every roll, who is still thinking, and a way past a phone that
-// has gone quiet (the server allows it after a minute unseen): roll for that player, or pass for them.
+// The dock under the dice, online: Continue or Bank after a roll, who is still thinking, and a way past a phone that
+// has gone quiet (the server allows it after a minute unseen): roll for that player, or continue for them.
 function renderOnlineDock(g, fin) {
   const on = inRoom(), v = O.view, you = on ? v.you : -1, deciding = on && !fin && g.phase === 'decide';
   const mine = deciding && !g.decided[you], voted = on ? v.room.rematch : [];
-  $('decide').hidden = !mine;
+  // The last player in is not asked anything: Roll is their Continue, with Bank under it from the third roll on.
+  const last = on && !fin && g.phase === 'roll' && g.rolls >= 3 && roller(g) === you && g.banked.filter(x => x === null).length === 1;
+  $('decide').hidden = !(mine || last);
+  $('pass').hidden = last;
   $('pass').disabled = $('bankMe').disabled = busy || rolling;
-  $('bankMe').textContent = `Bank ${g.pot}`;
+  $('bankMe').textContent = `Hold to bank ${g.pot}`;
   const note = !on ? '' : O.error ? O.error
     : fin ? (voted.length ? `${voted.length} of ${S.names.length} want to play again.` : '')
     : deciding && !mine ? `Waiting for ${listOf(S.names.filter((_, i) => !g.decided[i]))}.`
-    : mine ? 'Pass to stay in, or bank now and sit out the round.' : '';
+    : mine ? 'Continue to stay in, or hold Bank to take the points and sit out the round.'
+    : last ? 'You are the last one in. Roll again, or hold Bank.' : '';
   $('waitNote').textContent = note;
   $('waitNote').classList.toggle('err', on && !!O.error);
   $('waitNote').hidden = !note;
   const away = on && !fin && !rolling ? S.names.map((_, i) => i).filter(i => i !== you && !v.room.seats[i]?.connected
     && (g.phase === 'roll' ? i === roller(g) : !g.decided[i])) : [];
   $('skips').replaceChildren(...away.map(i => {
-    const b = el('button', 'btn', `${g.phase === 'roll' ? 'Roll' : 'Pass'} for ${S.names[i]}, who is away`);
+    const b = el('button', 'btn', `${g.phase === 'roll' ? 'Roll' : 'Continue'} for ${S.names[i]}, who is away`);
     b.disabled = busy;
     b.onclick = () => onlineSend({ type: 'skip', seat: i });
     return b;
@@ -919,9 +932,25 @@ function renderOnlineDock(g, fin) {
   $('again').disabled = on && (busy || voted.includes(you));
   $('edit').textContent = on ? 'Leave room' : 'Change players';
 }
-for (const [id, bank] of [['pass', false], ['bankMe', true]]) {
-  $(id).onclick = () => { navigator.vibrate?.(8); onlineSend({ type: 'decide', n: S.g.n, bank }); };
+$('pass').onclick = () => { navigator.vibrate?.(8); onlineSend({ type: 'decide', n: S.g.n, bank: false }); };
+// Bank is held, not tapped: a slip would cost the round, and only the host can undo. The fill (.hold in the CSS) runs
+// while the button is held; letting go early or sliding off cancels. Holding Space or Enter works the same.
+const HOLD_MS = 700;
+function holdToConfirm(btn, done) {
+  let timer = null;
+  const stop = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
+  const begin = () => {
+    if (btn.disabled || timer) return;
+    btn.classList.add('holding');
+    timer = setTimeout(() => { stop(); if (!btn.disabled) done(); }, HOLD_MS);
+  };
+  btn.style.setProperty('--hold', `${HOLD_MS}ms`);
+  btn.addEventListener('pointerdown', begin);
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) btn.addEventListener(t, stop);
+  btn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) begin(); });
+  btn.addEventListener('contextmenu', e => e.preventDefault()); // a long press is the gesture here, not a menu
 }
+holdToConfirm($('bankMe'), () => { navigator.vibrate?.(15); onlineSend({ type: 'decide', n: S.g.n, bank: true }); });
 
 // Keep the screen on while an online game is in play: a sleeping phone stops polling and shows as away (as in Crossix).
 let wake = null; // a promise of the WakeLockSentinel while one is held or asked for
@@ -1118,9 +1147,9 @@ function renderGame() {
   const scale = Math.max(1, ...g.scores.map((s, i) => inRound[i] ? s + g.pot : s));
   rows.forEach((li, i) => {
     const s = g.scores[i], leads = max > 0 && s === max;
-    li.className = leads ? 'row lead' : 'row';
+    li.className = `row${leads ? ' lead' : ''}${g.banked[i] !== null ? ' banked' : ''}`;
     const who = el('div'), pts = el('div', 'pts');
-    who.append(el('span', 'name', S.names[i] + (!on ? '' : i === O.view.you ? ' (you)' : O.view.room.seats[i]?.connected ? '' : ' (away)')),
+    who.append(el('span', 'name', S.names[i] + (!on || i === O.view.you || O.view.room.seats[i]?.connected ? '' : ' (away)')),
       el('span', 'gap', max === 0 ? '' : !leads ? `${max - s} behind` : winners.length > 1 ? 'Tied for first' : fin ? 'Winner' : 'Leading'));
     const proj = el('span', 'proj', inRound[i] && g.pot > 0 ? s + g.pot : '');
     proj.title = 'Total if banked now';
@@ -1128,7 +1157,7 @@ function renderGame() {
     li.replaceChildren(el('span', 'rank', max > 0 ? 1 + g.scores.filter(x => x > s).length : ''), who, pts);
     if (g.banked[i] !== null) li.append(el('span', 'took', `+${g.banked[i]}`));
     else if (fin || g.ended) li.append(el('span'));
-    else if (on) li.append(el('span', 'stat', g.phase !== 'decide' ? '' : g.decided[i] ? 'Passed' : 'Deciding')); // online each phone answers for itself, in the dock
+    else if (on) li.append(el('span', 'stat', g.phase !== 'decide' ? '' : g.decided[i] ? 'Continuing' : 'Deciding')); // online each phone answers for itself, in the dock
     else {
       const b = el('button', 'bank', 'Bank');
       b.setAttribute('aria-label', `Bank ${g.pot} for ${S.names[i]}`);
@@ -1141,7 +1170,10 @@ function renderGame() {
     bar.style.setProperty('--p', `${100 * (inRound[i] ? s + g.pot : s) / scale}%`);
     li.append(bar);
   });
-  $('players').append(...standings(g.scores, inRound, g.pot, S.sort === 'potential').map(i => rows[i]));
+  // Roll order: seating order from whoever rolled first (a one-phone save from before this was kept starts at player 1).
+  const order = S.sort === 'order' ? S.names.map((_, k) => ((g.first ?? 0) + k) % S.names.length)
+    : standings(g.scores, inRound, g.pot, S.sort === 'potential');
+  $('players').append(...order.map(i => rows[i]));
   if (!still()) rows.forEach((r, i) => { // FLIP: start each row where it was, then let it slide home
     const dy = before[i] === null ? 0 : before[i] - r.getBoundingClientRect().top;
     if (dy) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.2, .8, .2, 1)' });
@@ -1175,8 +1207,8 @@ function render() {
   $('game').hidden = !playing;
   $('gamesLink').hidden = playing;
   $('endBtn').hidden = !(playing || (on && !lobby)); // online it is the way out of the roll for first too
-  $('undo').hidden = !playing || on; // online: no undo
-  $('undo').disabled = !canUndo();
+  $('undo').hidden = !playing || (on && O.view.you !== O.view.room.host); // online: the host's, for answers since the last roll
+  $('undo').disabled = on ? !O.view.room.canUndo || busy || rolling : !canUndo();
   $('conn').hidden = !(on && O.net === 'offline');
   showSort(S.sort);
   if (!playing) document.body.classList.remove('live');
@@ -1215,7 +1247,7 @@ for (const [id, step] of [['less', -1], ['more', 1]]) {
 }
 
 $('start').onclick = start;
-$('undo').onclick = undo;
+$('undo').onclick = () => inRoom() ? onlineSend({ type: 'undo' }) : undo();
 $('roll').onclick = () => inRoom() ? onlineSend({ type: 'roll' }) : rollDice(); // online the server rolls
 $('next').onclick = nextRound;
 $('again').onclick = () => inRoom() ? onlineSend({ type: 'REMATCH' }) : start();
@@ -1228,7 +1260,7 @@ $('endBtn').onclick = () => {
   const fin = !!S.g && finished(), online = inRoom();
   $('endTitle').textContent = online ? (fin ? 'Leave the room?' : 'Leave this game?') : fin ? 'Leave the final scores?' : 'End this game?';
   // Online games are not saved here: the server holds them, and a seat is kept while the game lasts.
-  $('endNote').textContent = online ? (fin ? 'Your seat goes to whoever joins next.' : 'Your seat stays in the game, and the others can roll and pass for you. Rejoin from Online while the game lasts.')
+  $('endNote').textContent = online ? (fin ? 'Your seat goes to whoever joins next.' : 'Your seat stays in the game, and the others can roll and continue for you. Rejoin from Online while the game lasts.')
     : fin ? 'Save the result to see it again later.' : 'Save it to pick up later from Saved games.';
   $('saveExit').hidden = online;
   $('discard').textContent = online ? 'Leave' : fin ? 'Exit without saving' : 'End without saving';
