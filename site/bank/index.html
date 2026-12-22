@@ -180,10 +180,13 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 .hold.holding::before { transform: scaleX(1); transition: transform var(--hold) linear; }
 #waitNote { margin: 0; min-height: 1.4em; }
 /* Online the dock keeps one height all game, so the box and the dice never jump as buttons come and go (owner,
-   2026-12-21): the turn line keeps its place, the note keeps two lines, and with no button it takes the button row too. */
-.dock.steady { --act: 54px; } /* the button row's height */
-.dock.steady #waitNote { order: 1; display: grid; place-items: center; min-height: 2.9em; } /* last, so the away button sits in the button row */
-.dock.steady:not(:has(> #roll:not([hidden]), > #decide:not([hidden]), > #skips:not([hidden]))) #waitNote { min-height: calc(2.9em + var(--act) + 10px); }
+   2026-12-21): the turn line keeps its place, and under the dice is one row that holds the buttons or, with no
+   button, the note. Kept compact so five players' standings show above it. */
+.dock.steady { --act: 54px; } /* that row's height */
+.dock.steady #dice { padding: 8px 0 4px; }
+.dock.steady #waitNote { display: grid; place-items: center; min-height: var(--act); }
+.dock.steady:has(> #roll:not([hidden]), > #decide:not([hidden]), > #skips:not([hidden])) #waitNote { min-height: 0; } /* an error beside the buttons */
+.dock.steady:has(> #roll:not([hidden]), > #decide:not([hidden]), > #skips:not([hidden])) #waitNote:empty { display: none; }
 .dock.steady #roll { min-height: var(--act); font-size: 18px; }
 .dock.steady #skips .btn { display: block; min-height: var(--act); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* a long name must not add a line */
 /* The last one in: Roll takes Continue's place beside Bank, in the same row. */
@@ -924,18 +927,16 @@ function renderOnlineDock(g, fin) {
   $('pass').hidden = last;
   $('pass').disabled = $('bankMe').disabled = busy || rolling;
   $('bankMe').textContent = `Hold to bank ${g.pot}`;
-  const note = !on ? '' : O.error ? O.error
-    : fin ? (voted.length ? `${voted.length} of ${S.names.length} want to play again.` : '')
-    : deciding && !mine ? `Waiting for ${listOf(S.names.filter((_, i) => !g.decided[i]))}.`
-    : mine ? 'Continue to stay in, or hold Bank to take the points and sit out the round.'
-    : last ? 'You are the last one in. Roll again, or hold Bank.' : '';
-  $('waitNote').textContent = note;
-  $('waitNote').classList.toggle('err', on && !!O.error);
-  $('waitNote').hidden = !note && !(on && !fin);
   // One away button at a time, and only when this phone has no button of its own: it takes the button row, so the
   // dock keeps its height (owner, 2026-12-21). The next away player's button follows the tap.
   const away = on && !fin && !rolling && !mine ? S.names.map((_, i) => i).filter(i => i !== you && !v.room.seats[i]?.connected
     && (g.phase === 'roll' ? i === roller(g) : !g.decided[i])).slice(0, 1) : [];
+  const note = !on ? '' : O.error ? O.error
+    : fin ? (voted.length ? `${voted.length} of ${S.names.length} want to play again.` : '')
+    : deciding && !mine && !away.length ? `Waiting for ${listOf(S.names.filter((_, i) => !g.decided[i]))}.` : '';
+  $('waitNote').textContent = note;
+  $('waitNote').classList.toggle('err', on && !!O.error);
+  $('waitNote').hidden = !note && !(on && !fin);
   $('skips').replaceChildren(...away.map(i => {
     const b = el('button', 'btn', `${g.phase === 'roll' ? 'Roll' : 'Continue'} for ${S.names[i]}, who is away`);
     b.disabled = busy;
