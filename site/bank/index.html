@@ -172,7 +172,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 #meGroup, #joinGroup { padding-bottom: 6px; } /* the one row is the card's last line: no second helping of padding under it */
 #offSeg[hidden] + #offList { margin-top: 0; }
 #offSeg[hidden] + #offList li:first-child { border-top: 0; }
-#decide .btn { min-height: 54px; font-size: 18px; }
+#decide .btn { min-height: var(--act, 54px); font-size: 18px; }
 #bankMe { flex: 1.5; padding: 0 8px; font-size: 16px; white-space: nowrap; } /* "Hold to bank 1024" on one line beside Continue */
 /* Hold to bank: a lighter fill runs across the button while it is held, and runs back if it is let go early. */
 .hold { position: relative; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .15s; }
@@ -180,6 +180,17 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 .hold.holding { transform: scale(.97); }
 .hold.holding::before { transform: scaleX(1); transition: transform var(--hold) linear; }
 #waitNote { margin: 0; min-height: 1.4em; }
+/* Online the dock keeps one height all game, so the box and the dice never jump as buttons come and go (owner,
+   2026-12-21): the turn line keeps its place, the note keeps two lines, and with no button it takes the button row too. */
+.dock.steady { --act: 54px; } /* the button row's height */
+.dock.steady #waitNote { display: grid; place-items: center; min-height: 2.9em; }
+.dock.steady:not(:has(> #roll:not([hidden]), > #decide:not([hidden]))) #waitNote { min-height: calc(2.9em + var(--act) + 10px); }
+.dock.steady #roll { min-height: var(--act); font-size: 18px; }
+/* The last one in: Roll takes Continue's place beside Bank, in the same row. */
+.dock.last { grid-template-columns: 1fr 1.5fr; column-gap: 8px; }
+.dock.last > * { grid-column: 1 / -1; }
+.dock.last > #roll { grid-column: 1; }
+.dock.last > #decide { grid-column: 2; }
 #skips { display: grid; gap: 8px; }
 .stat { text-align: center; font-size: 13px; font-weight: 600; color: var(--ink2); }
 #offList .btn { min-height: 36px; font-size: 14px; }
@@ -225,7 +236,8 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
      and the dock's padding, turn line and gaps. */
   .dock { flex: 0 0 min(340px, 48%); align-self: flex-end; bottom: max(12px, env(safe-area-inset-bottom)); padding: 8px; --dock-rest: 206px; }
   #turn { margin-top: 0; font-size: 18px; } /* 3 keys of 44px plus --dock-rest now fit a 350px tall screen */
-  .dock:has(#decide:not([hidden])) #turn { display: none; } /* the last one in has Roll and Bank: the name line would push the dock under the menu */
+  .dock.steady { --act: 48px; } /* online on a 375px tall screen the steady dock stays under the Undo circle */
+  .dock.steady #dice { padding: 4px 0 0; }
   /* Square keys do not fit beside a phone's short side: keys take what is left under the Undo circle, at least 44px. */
   .key { aspect-ratio: auto; height: clamp(44px, calc((100dvh - max(12px, env(safe-area-inset-bottom)) - var(--dock-rest)) / 3), 74px); }
 }
@@ -399,7 +411,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
     <div class="spacer"></div>
     </div>
 
-    <div class="dock glass">
+    <div class="dock glass" id="dock">
       <p id="turn"><strong id="turnName"></strong><span>’s roll</span></p>
       <div id="dice" aria-hidden="true"><div class="die"></div><div class="die"></div></div>
       <div id="keypad"></div>
@@ -907,6 +919,8 @@ function renderOnlineDock(g, fin) {
   const mine = deciding && !g.decided[you], voted = on ? v.room.rematch : [];
   // The last player in is not asked anything: Roll is their Continue, with Bank under it from the third roll on.
   const last = on && !fin && g.phase === 'roll' && g.rolls >= 3 && roller(g) === you && g.banked.filter(x => x === null).length === 1;
+  $('dock').classList.toggle('steady', on && !fin);
+  $('dock').classList.toggle('last', last);
   $('decide').hidden = !(mine || last);
   $('pass').hidden = last;
   $('pass').disabled = $('bankMe').disabled = busy || rolling;
@@ -918,7 +932,7 @@ function renderOnlineDock(g, fin) {
     : last ? 'You are the last one in. Roll again, or hold Bank.' : '';
   $('waitNote').textContent = note;
   $('waitNote').classList.toggle('err', on && !!O.error);
-  $('waitNote').hidden = !note;
+  $('waitNote').hidden = !note && !(on && !fin);
   const away = on && !fin && !rolling ? S.names.map((_, i) => i).filter(i => i !== you && !v.room.seats[i]?.connected
     && (g.phase === 'roll' ? i === roller(g) : !g.decided[i])) : [];
   $('skips').replaceChildren(...away.map(i => {
@@ -1186,7 +1200,8 @@ function renderGame() {
   $('roll').hidden = tap || !playing || (on && !(g.phase === 'roll' && roller(g) === O.view.you)); // online: only the roller's phone rolls
   $('next').hidden = fin || !g.ended;
   $('again').hidden = $('edit').hidden = !fin;
-  $('turn').hidden = !playing || (on && g.phase !== 'roll');
+  $('turn').hidden = !playing;
+  $('turn').style.visibility = on && g.phase !== 'roll' ? 'hidden' : ''; // keeps its place while everyone answers
   renderOnlineDock(g, fin);
   $('turnName').textContent = S.names[roller(g)];
   if (tap) renderKeys(live);
