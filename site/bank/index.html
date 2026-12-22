@@ -183,9 +183,10 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 /* Online the dock keeps one height all game, so the box and the dice never jump as buttons come and go (owner,
    2026-12-21): the turn line keeps its place, the note keeps two lines, and with no button it takes the button row too. */
 .dock.steady { --act: 54px; } /* the button row's height */
-.dock.steady #waitNote { display: grid; place-items: center; min-height: 2.9em; }
-.dock.steady:not(:has(> #roll:not([hidden]), > #decide:not([hidden]))) #waitNote { min-height: calc(2.9em + var(--act) + 10px); }
+.dock.steady #waitNote { order: 1; display: grid; place-items: center; min-height: 2.9em; } /* last, so the away button sits in the button row */
+.dock.steady:not(:has(> #roll:not([hidden]), > #decide:not([hidden]), > #skips:not([hidden]))) #waitNote { min-height: calc(2.9em + var(--act) + 10px); }
 .dock.steady #roll { min-height: var(--act); font-size: 18px; }
+.dock.steady #skips .btn { display: block; min-height: var(--act); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* a long name must not add a line */
 /* The last one in: Roll takes Continue's place beside Bank, in the same row. */
 .dock.last { grid-template-columns: 1fr 1.5fr; column-gap: 8px; }
 .dock.last > * { grid-column: 1 / -1; }
@@ -933,8 +934,10 @@ function renderOnlineDock(g, fin) {
   $('waitNote').textContent = note;
   $('waitNote').classList.toggle('err', on && !!O.error);
   $('waitNote').hidden = !note && !(on && !fin);
-  const away = on && !fin && !rolling ? S.names.map((_, i) => i).filter(i => i !== you && !v.room.seats[i]?.connected
-    && (g.phase === 'roll' ? i === roller(g) : !g.decided[i])) : [];
+  // One away button at a time, and only when this phone has no button of its own: it takes the button row, so the
+  // dock keeps its height (owner, 2026-12-21). The next away player's button follows the tap.
+  const away = on && !fin && !rolling && !mine ? S.names.map((_, i) => i).filter(i => i !== you && !v.room.seats[i]?.connected
+    && (g.phase === 'roll' ? i === roller(g) : !g.decided[i])).slice(0, 1) : [];
   $('skips').replaceChildren(...away.map(i => {
     const b = el('button', 'btn', `${g.phase === 'roll' ? 'Roll' : 'Continue'} for ${S.names[i]}, who is away`);
     b.disabled = busy;
