@@ -109,7 +109,6 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 /* The divider under each row is also its score bar: solid is banked, faint is what banking now would add. */
 .bar { position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; border-radius: 2px;
   background: linear-gradient(to right, var(--accent) 0 var(--w), color-mix(in srgb, var(--accent) 32%, transparent) var(--w) var(--p), var(--hair) var(--p)); }
-#legend { margin: 8px 16px 0; font-size: 13px; color: var(--ink2); min-height: 18px; }
 
 .dock { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); margin-top: auto; padding: 10px; border-radius: 30px; display: grid; gap: 10px; }
 .spacer { height: 16px; }
@@ -408,7 +407,6 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
     </div>
 
     <ul id="players" class="glass"></ul>
-    <p id="legend"></p>
     <div class="spacer"></div>
     </div>
 
@@ -1195,7 +1193,6 @@ function renderGame() {
     const dy = before[i] === null ? 0 : before[i] - r.getBoundingClientRect().top;
     if (dy) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   });
-  $('legend').textContent = !fin && !g.ended && g.pot > 0 ? 'The grey number is your total if you bank now.' : '';
 
   const tap = S.mode === 'tap', playing = !fin && !g.ended;
   $('keypad').hidden = !(tap && playing);
