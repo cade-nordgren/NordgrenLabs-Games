@@ -147,6 +147,7 @@ test('a game: only the roller rolls, two rolls ask nothing, then everyone answer
   assert.deepEqual([g.phase, r.body.view.room.phase, g.scores[2], typeof r.body.view.room.endedAt], ['over', 'over', banked, 'number']);
   assert.match(g.msg, g.bust ? /rolled a seven/ : /^Everyone banked\.$/);
   assert.deepEqual(g.scores.slice(0, 2).every(s => s > 0), !g.bust);
+  assert.equal((await act(P[2], id, { type: 'boo' })).body.reason, 'illegal', 'nothing is booed once the game is over');
   if (g.bust) assert.equal((await act(P[0], id, { type: 'undo' }, r.body.version)).body.reason, 'illegal', 'a seven stands');
   else { // seat 0 banked, which left seat 1 the last one in: never asked, banked between rolls. The host takes that back.
     const u = ok(await act(P[0], id, { type: 'undo' }, r.body.version));
@@ -172,4 +173,17 @@ test('skip in the roll phase rolls for an away roller only; a stored game that i
   assert.deepEqual([s.body.view.game.phase, s.body.view.game.n], ['roll', 1]);
   await db.prepare("UPDATE rooms SET state = json_set(state, '$.game.pot', -5) WHERE id = ?").bind(id).run();
   assert.equal((await act(P[me], id, { type: 'decide', n: 1, bank: true })).status, 503);
+});
+
+test('boo: once each after a seven, at any version, never on the undo stack, gone at the next roll', async () => {
+  const { id, r } = await started(3);
+  assert.equal((await act(P[0], id, { type: 'boo' })).body.reason, 'illegal', 'no seven yet');
+  await db.prepare("UPDATE rooms SET state = json_set(state, '$.game.bust', json('true')) WHERE id = ?").bind(id).run();
+  let b = ok(await act(P[1], id, { type: 'boo' }, 0));
+  assert.deepEqual([b.body.view.game.boos, b.body.view.room.canUndo], [[1], false]);
+  assert.equal((await act(P[1], id, { type: 'boo' })).body.reason, 'illegal', 'once each');
+  b = ok(await act(P[0], id, { type: 'boo' }, r.body.version)); // an old version still counts
+  assert.deepEqual(b.body.view.game.boos, [1, 0]);
+  b = ok(await act(P[roller(b.body.view.game)], id, { type: 'roll' }, b.body.version));
+  assert.deepEqual(b.body.view.game.boos, []);
 });

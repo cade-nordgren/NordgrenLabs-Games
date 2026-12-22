@@ -50,6 +50,7 @@ export function roll(g, [a, b]) {
   const who = roller(g), next = applyRoll(g.pot, g.rolls + 1, a + b, a === b);
   g.rolls++; g.n++;
   g.dice = [a, b];
+  g.boos = []; // the last seven's boos go when the next roll comes
   g.turn = (who + 1) % g.names.length;
   g.bust = next === null;
   if (g.bust) {
@@ -83,6 +84,14 @@ export function decide(g, seat, bank) {
 }
 
 // A stored game is outside data: check its shape before playing it.
+// After a seven, each player may boo once, until the next roll (owner, 2026-12-21). boos lists the seats, first to last.
+export function boo(g, seat) {
+  if (!g.bust || g.phase === 'over' || (g.boos || []).includes(seat)) return g;
+  g = structuredClone(g);
+  g.boos = [...(g.boos || []), seat];
+  return g;
+}
+
 export function validState(g) {
   const int = (v, lo, hi = Number.MAX_SAFE_INTEGER) => Number.isInteger(v) && v >= lo && v <= hi;
   const n = g?.names?.length, each = (a, ok) => Array.isArray(a) && a.length === n && a.every(ok);
@@ -92,5 +101,6 @@ export function validState(g) {
     && ['roll', 'decide', 'over'].includes(g.phase) && (g.phase === 'over') === (g.round > g.rounds)
     && (g.dice === null || (Array.isArray(g.dice) && g.dice.length === 2 && g.dice.every(d => int(d, 1, 6))))
     && typeof g.msg === 'string' && typeof g.bust === 'boolean'
+    && (g.boos === undefined || (Array.isArray(g.boos) && g.boos.length <= n && g.boos.every(k => int(k, 0, n - 1)))) // absent in games begun before boos
     && each(g.scores, s => int(s, 0)) && each(g.banked, x => x === null || int(x, 0)) && each(g.decided, d => typeof d === 'boolean');
 }

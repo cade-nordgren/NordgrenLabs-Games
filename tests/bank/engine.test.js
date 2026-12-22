@@ -1,7 +1,7 @@
 // Bank's online rules (site/bank/engine.js): node --test "tests/bank/*.test.js"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, roll, decide, roller, validState } from '../../site/bank/engine.js';
+import { newGame, roll, decide, boo, roller, validState } from '../../site/bank/engine.js';
 
 const start = (rounds = 2, first = 1) => newGame({ names: ['Ana', 'Ben', 'Cy'], rounds, first, firstRolls: [[1, 6, 2]] });
 const all = (g, bank = false) => g.decided.reduce((s, d, i) => d ? s : decide(s, i, bank), g);
@@ -73,6 +73,29 @@ test('when everyone has banked the round ends; after the last round the game is 
   assert.ok(validState(g));
   assert.equal(roll(g, [1, 1]), g);
   assert.equal(decide(g, 0, true), g);
+});
+
+test('after a seven each player may boo once, until the next roll', () => {
+  let g = start();
+  assert.equal(boo(g, 0), g, 'nothing to boo before a seven');
+  for (const d of [[1, 2], [1, 3], [2, 3]]) g = roll(g, d);
+  g = roll(all(g), [3, 4]);
+  assert.deepEqual([g.bust, g.round, g.boos], [true, 2, []]);
+  g = boo(boo(g, 2), 0);
+  assert.deepEqual(g.boos, [2, 0], 'in the order they came');
+  assert.equal(boo(g, 2), g, 'once each');
+  assert.ok(validState(g));
+  assert.ok(!validState({ ...g, boos: [3] }) && !validState({ ...g, boos: 'x' }), 'only seats');
+  const { boos, ...old } = g;
+  assert.ok(validState(old), 'a game stored before boos existed is still a game');
+  assert.deepEqual(boo(old, 1).boos, [1]);
+  g = roll(g, [1, 1]);
+  assert.deepEqual([g.bust, g.boos], [false, []], 'the next roll clears them');
+  assert.equal(boo(g, 1), g);
+  let end = start(1);
+  for (const d of [[1, 2], [1, 3], [2, 3]]) end = roll(end, d);
+  end = roll(all(end), [3, 4]);
+  assert.deepEqual([end.phase, boo(end, 0)], ['over', end], 'not once the game is over');
 });
 
 test('validState refuses a state that is not a game', () => {
