@@ -112,8 +112,8 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 
 .dock { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); margin-top: auto; padding: 10px; border-radius: 30px; display: grid; gap: 10px; }
 .spacer { height: 16px; }
-#turn { display: flex; justify-content: center; margin: 2px 8px 0; font-size: 22px; line-height: 1.2; font-weight: 600; color: var(--ink2); }
-#turn strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--ink); }
+#turn { display: flex; justify-content: center; margin: 2px 8px 0; font-size: 22px; line-height: 1.2; font-weight: 600; color: var(--ink); }
+#turn strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 #turn span { flex: none; }
 #keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .key { aspect-ratio: 1; border-radius: 18px; border: 1px solid var(--edge); background: var(--glass-strong); box-shadow: inset 0 1px 0 var(--edge), 0 1px 2px rgba(0, 0, 0, .06); font: 600 23px/1.05 var(--num); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -123,9 +123,11 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 .key.ends { background: color-mix(in srgb, var(--danger) 18%, var(--glass-strong)); color: var(--danger); }
 .key.ends small { color: var(--danger); }
 
-#dice, #offDie { display: flex; justify-content: center; gap: 30px; padding: 18px 0 14px; perspective: 700px; }
+#dice, #offDie { display: flex; justify-content: center; gap: 30px; padding: 18px 0 14px; }
 .die { --h: 32px; width: calc(var(--h) * 2); height: calc(var(--h) * 2); position: relative; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.2, .8, .25, 1); }
-.face { position: absolute; inset: 0; border-radius: 12px; background: var(--die); box-shadow: inset 0 0 0 1px var(--die-edge); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 9px; place-items: center; }
+/* Faces turned away are not drawn, and each die is seen dead on (its own perspective, in turn()): otherwise the
+   other faces' square corners show past the front face's round ones. */
+.face { position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: var(--die); box-shadow: inset 0 0 0 1px var(--die-edge); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 9px; place-items: center; }
 .face i.pip { width: 10px; height: 10px; border-radius: 50%; background: var(--pip); }
 .face:nth-child(1) { transform: translateZ(var(--h)); }
 .face:nth-child(2) { transform: rotateY(180deg) translateZ(var(--h)); }
@@ -880,14 +882,25 @@ $('copy').onclick = async () => {
 
 // Who goes first, online: everyone taps Roll on their own phone and the server rolls. Only those tied for the highest
 // roll again. Anyone can roll for a phone that has been away a minute.
+let offSpin = 0; // until when my roll-for-first die is still turning: my number, the result and Start wait for it
 function renderOnlineOff() {
   const o = O.off, you = O.view.you, seats = O.view.room.seats, done = o.win != null;
   const who = done ? [] : o.rounds.reduce((cand, r) => leaders(cand, r), o.names.map((_, i) => i));
   const todo = who.filter(i => o.cur[i] === null);
   const shown = i => o.cur[i] ?? (who.includes(i) ? null : o.rounds.findLast(r => r[i] !== null)?.[i] ?? null);
+  const die = $('offDie').firstElementChild, mine = shown(you);
+  const key = `${o.rounds.filter(r => r[you] !== null).length + (o.cur[you] !== null)}:${mine}`; // changes only when I roll
+  $('offDie').hidden = false;
+  if (mine && die.dataset.shown !== key) { // my die turns when its roll arrives
+    die.dataset.shown = key;
+    spins++;
+    turn(die, mine, spins, spins);
+    if (!still()) { offSpin = Date.now() + 950; setTimeout(render, 960); }
+  }
+  const spinning = Date.now() < offSpin, fin = done && !spinning;
   for (const id of ['offSeg', 'offPad', 'offReset', 'offBack']) $(id).hidden = true;
   $('offList').replaceChildren(...o.names.map((n, i) => {
-    const li = el('li', (done ? o.win === i : i === you && who.includes(i)) ? 'now' : done || who.includes(i) ? '' : 'out');
+    const li = el('li', (fin ? o.win === i : i === you && who.includes(i)) ? 'now' : done || who.includes(i) ? '' : 'out');
     li.append(el('span', 'name', n));
     if (todo.includes(i) && i !== you && !seats[i]?.connected) {
       const b = el('button', 'btn', 'Roll for them');
@@ -896,22 +909,15 @@ function renderOnlineOff() {
       b.onclick = () => onlineSend({ type: 'skip', seat: i });
       li.append(b);
     }
-    li.append(el('b', '', shown(i) ?? '–'));
+    li.append(el('b', '', (i === you && spinning ? null : shown(i)) ?? '–'));
     return li;
   }));
   const tied = !done && o.rounds.length ? `${listOf(who.map(i => o.names[i]))} tied on ${o.rounds.at(-1)[who[0]]} and roll again. ` : '';
-  $('offMsg').textContent = O.error ? O.error : done ? `${o.names[o.win]} rolled highest and goes first.`
+  $('offMsg').textContent = O.error ? O.error : spinning ? '\u00a0' : done ? `${o.names[o.win]} rolled highest and goes first.`
     : tied + (todo.includes(you) ? 'Tap Roll.' : `Waiting for ${listOf(todo.map(i => o.names[i]))} to roll.`);
-  const die = $('offDie').firstElementChild, mine = shown(you);
-  $('offDie').hidden = false;
-  if (mine && die.dataset.shown !== `${o.rounds.length}:${mine}`) { // my die turns when its roll arrives
-    die.dataset.shown = `${o.rounds.length}:${mine}`;
-    spins++;
-    turn(die, mine, spins, spins);
-  }
   $('offRoll').hidden = !todo.includes(you);
   $('offRoll').disabled = busy;
-  $('offGo').hidden = !done;
+  $('offGo').hidden = !fin;
 }
 
 // The dock under the dice, online: Continue or Bank after a roll, who is still thinking, and a way past a phone that
@@ -1021,7 +1027,7 @@ for (const d of document.querySelectorAll('.die')) for (const v of [1, 6, 2, 5, 
   d.append(f);
 }
 let spins = 0, rolling = false;
-const turn = (d, v, kx, ky) => d.style.transform = `rotateX(${SHOW[v][0] + 360 * kx}deg) rotateY(${SHOW[v][1] + 360 * ky}deg)`;
+const turn = (d, v, kx, ky) => d.style.transform = `perspective(700px) rotateX(${SHOW[v][0] + 360 * kx}deg) rotateY(${SHOW[v][1] + 360 * ky}deg)`;
 function showDice([a, b]) {
   turn(dieEls[0], a, spins, spins);
   turn(dieEls[1], b, -spins, 2 * spins);
