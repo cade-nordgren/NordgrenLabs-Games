@@ -95,8 +95,10 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 .rank { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--ink2); font: 700 13px var(--num); }
 .row.lead .rank { background: var(--primary); color: #fff; }
 .rank:empty { visibility: hidden; }
-.name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row.banked, .row.banked:not(.lead) .rank { color: var(--good); } /* out of the round with their points: the whole row (owner, 2026-12-22) */
+.name { display: block; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gap { display: block; font-size: 12px; line-height: 1.2; color: var(--ink2); white-space: nowrap; } /* points behind the leader, under the name (owner, 2026-12-22) */
+.gap:empty { display: none; }
+.row.banked, .row.banked .gap, .row.banked:not(.lead) .rank { color: var(--good); } /* out of the round with their points: the whole row (owner, 2026-12-22) */
 .pts { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; }
 .score { font: 700 19px/1 var(--num); }
 .proj { min-width: 30px; text-align: right; font: 600 12px/1 var(--num); color: var(--ink2); } /* kept when empty, so the scores line up */
@@ -1191,7 +1193,8 @@ function renderGame() {
     const s = g.scores[i], leads = max > 0 && s === max;
     li.className = `row${leads ? ' lead' : ''}${g.banked[i] !== null ? ' banked' : ''}`;
     const who = el('div'), pts = el('div', 'pts');
-    who.append(el('span', 'name', S.names[i] + (!on || i === O.view.you || O.view.room.seats[i]?.connected ? '' : ' (away)')));
+    who.append(el('span', 'name', S.names[i] + (!on || i === O.view.you || O.view.room.seats[i]?.connected ? '' : ' (away)')),
+      el('span', 'gap', max === 0 ? '' : !leads ? `${max - s} behind` : winners.length > 1 ? 'Tied for first' : fin ? 'Winner' : 'Leading'));
     const proj = el('span', 'proj', inRound[i] && g.pot > 0 ? s + g.pot : '');
     proj.title = 'Total if banked now';
     pts.append(el('span', 'score', s), proj);
