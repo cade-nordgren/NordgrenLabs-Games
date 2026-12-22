@@ -1,6 +1,6 @@
 // Bank online rooms: rooms.js with this adapter (docs/plans/bank-online-contract.md). The rules are site/bank/engine.js;
 // here: who may act, the server's dice, and Skip for a phone that has gone quiet. Nothing in a Bank game is secret.
-import { newGame, roll, decide, roller, validState, MAX_ONLINE, MAX_ROUNDS } from '../site/bank/engine.js';
+import { newGame, roll, decide, boo, roller, validState, MAX_ONLINE, MAX_ROUNDS } from '../site/bank/engine.js';
 import { isInt } from './rooms.js';
 import { CROSSIX, applyRollOff, okRollOff, d6 } from './crossix.js';
 
@@ -8,7 +8,7 @@ import { CROSSIX, applyRollOff, okRollOff, d6 } from './crossix.js';
 function parse(a) {
   if (!a || typeof a !== 'object' || typeof a.type !== 'string') return null;
   switch (a.type) {
-    case 'START': case 'LEAVE': case 'REMATCH': case 'roll': case 'firstRoll': case 'undo': return { type: a.type };
+    case 'START': case 'LEAVE': case 'REMATCH': case 'roll': case 'firstRoll': case 'undo': case 'boo': return { type: a.type };
     case 'decide': return isInt(a.n, 1, 1e6) && typeof a.bank === 'boolean' ? { type: a.type, n: a.n, bank: a.bank } : null;
     case 'skip': return isInt(a.seat, 0, MAX_ONLINE - 1) ? { type: a.type, seat: a.seat } : null;
     default: return null;
@@ -42,6 +42,7 @@ function apply(room, next, seat, a, cur) {
       if (!room.undo?.length || !validState(room.undo.at(-1))) return 'illegal';
       return Object.assign(next, { game: room.undo.at(-1), undo: room.undo.slice(0, -1), endedAt: null, rematch: [] });
     // Any player moves the game past a phone that has not polled for a minute: rolls for them, or continues for them.
+    case 'boo': game = boo(g, seat); break; // once each after a seven, until the next roll
     case 'skip': {
       const k = a.seat;
       if (k === seat || !room.seats[k]) return 'illegal';
@@ -54,7 +55,7 @@ function apply(room, next, seat, a, cur) {
   }
   if (game === g) return 'illegal';
   next.game = game;
-  next.undo = game.n === g.n ? [...(room.undo || []), g] : []; // a roll empties it
+  if (a.type !== 'boo') next.undo = game.n === g.n ? [...(room.undo || []), g] : []; // a roll empties it; a boo is not an answer to take back
   if (game.phase === 'over') next.endedAt = Date.now();
   return next;
 }
@@ -66,7 +67,7 @@ export const BANK = {
   roomView: room => ({ rounds: room.rounds, canUndo: !!room.game && !room.game.rollOff && !!room.undo?.length }),
   seatView: () => ({}),
   parse,
-  anyVersion: new Set(['decide', 'firstRoll']), // a player's own answer (or first-player die) does not depend on anyone else's
+  anyVersion: new Set(['decide', 'firstRoll', 'boo']), // a player's own answer (or first-player die) does not depend on anyone else's
   start: CROSSIX.start, // Start and every rematch begin with everyone rolling for who goes first, as in Crossix
   apply,
   view: g => g,
