@@ -216,10 +216,10 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
   #dice { padding: 12px 0 8px; }
 }
 
-/* Three or more players upright: shorter pot and keys so every row shows above the pinned dock (4 players at 412 x 780). Two keep the roomy look. */
-@media (orientation: portrait) and (max-height: 900px) {
-  #game:has(#players li:nth-child(3)) .hero { padding-bottom: 12px; }
-  #game:has(#players li:nth-child(3)) .key { aspect-ratio: auto; height: 56px; }
+/* Three or more players upright: short keys, so eight rows show above the keypad on any phone (owner, 2026-12-22).
+   Two players keep the roomy square keys. */
+@media (orientation: portrait) {
+  #game:has(#players li:nth-child(3)) .key { aspect-ratio: auto; height: 52px; }
 }
 
 /* Phone in landscape: the board scrolls on the left, the dock stays whole at the bottom right.
