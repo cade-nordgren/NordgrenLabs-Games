@@ -96,7 +96,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 .row.lead .rank { background: var(--primary); color: #fff; }
 .rank:empty { visibility: hidden; }
 .name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row.banked .name { color: var(--good); } /* out of the round with their points */
+.row.banked, .row.banked:not(.lead) .rank { color: var(--good); } /* out of the round with their points: the whole row (owner, 2026-12-22) */
 .pts { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; }
 .score { font: 700 19px/1 var(--num); }
 .proj { min-width: 30px; text-align: right; font: 600 12px/1 var(--num); color: var(--ink2); } /* kept when empty, so the scores line up */
@@ -1207,8 +1207,9 @@ function renderGame() {
       li.append(b);
     }
   });
+  // Final results are always by points (owner, 2026-12-22).
   // Roll order: seating order from whoever rolled first (a one-phone save from before this was kept starts at player 1).
-  const order = S.sort === 'order' ? S.names.map((_, k) => ((g.first ?? 0) + k) % S.names.length)
+  const order = S.sort === 'order' && !fin ? S.names.map((_, k) => ((g.first ?? 0) + k) % S.names.length)
     : standings(g.scores, inRound, g.pot, S.sort === 'potential');
   $('players').append(...order.map(i => rows[i]));
   if (!still()) rows.forEach((r, i) => { // FLIP: start each row where it was, then let it slide home
