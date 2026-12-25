@@ -12,6 +12,21 @@ console.assert(applyRoll(50, 4, 6, true) === 100, 'late doubles double');
 console.assert(applyRoll(50, 4, 7, false) === null, 'late 7 ends the round');
 console.assert(applyRoll(50, 5, 5, false) === 55, 'late roll adds');
 
+// ---- Counts for the final screen (owner, 2026-12-24), kept in g.stats by both games. Per seat: sevens on a safe roll
+// (lucky), sevens that ended a round (bad), boos received, and points left in the bank when a seven hit (lost).
+// rolls counts every roll of the game.
+export const newStats = n => ({ rolls: 0, ...Object.fromEntries(['lucky', 'bad', 'boos', 'lost'].map(k => [k, Array(n).fill(0)])) });
+export const okStats = (s, n) => !!s && Number.isInteger(s.rolls) && s.rolls >= 0
+  && ['lucky', 'bad', 'boos', 'lost'].every(k => Array.isArray(s[k]) && s[k].length === n && s[k].every(v => Number.isInteger(v) && v >= 0));
+// Call before the roll changes g: who rolled, and the dice's sum. A game begun before stats counts from here on.
+export function tally(g, who, sum) {
+  if (!okStats(g.stats, g.scores.length)) g.stats = newStats(g.scores.length);
+  g.stats.rolls++;
+  if (sum !== 7) return;
+  if (g.rolls < 3) g.stats.lucky[who]++;
+  else { g.stats.bad[who]++; g.banked.forEach((b, i) => { if (b === null) g.stats.lost[i] += g.pot; }); }
+}
+
 // Whose roll it is: the next player still in the round, in seating order from g.turn.
 export function roller(g) {
   const n = g.banked.length;
@@ -33,6 +48,7 @@ export const MAX_ROUNDS = 99;
 export const newGame = ({ names, rounds, first = 0, firstRolls = [] }) => ({
   v: 1, names, rounds, first, firstRolls, round: 1, pot: 0, rolls: 0, n: 0, turn: first, phase: 'roll', dice: null,
   bust: false, msg: '', scores: names.map(() => 0), banked: names.map(() => null), decided: names.map(() => false),
+  stats: newStats(names.length),
 });
 
 function endRound(g) {
@@ -48,6 +64,7 @@ export function roll(g, [a, b]) {
   if (g.phase !== 'roll') return g;
   g = structuredClone(g);
   const who = roller(g), next = applyRoll(g.pot, g.rolls + 1, a + b, a === b);
+  tally(g, who, a + b);
   g.rolls++; g.n++;
   g.dice = [a, b];
   g.boos = []; // the last seven's boos go when the next roll comes
@@ -89,6 +106,8 @@ export function boo(g, seat) {
   if (!g.bust || g.phase === 'over' || (g.boos || []).includes(seat)) return g;
   g = structuredClone(g);
   g.boos = [...(g.boos || []), seat];
+  const n = g.names.length;
+  if (okStats(g.stats, n)) g.stats.boos[(g.turn + n - 1) % n]++; // whoever rolled the seven: the roll left turn one past them
   return g;
 }
 
@@ -102,5 +121,6 @@ export function validState(g) {
     && (g.dice === null || (Array.isArray(g.dice) && g.dice.length === 2 && g.dice.every(d => int(d, 1, 6))))
     && typeof g.msg === 'string' && typeof g.bust === 'boolean'
     && (g.boos === undefined || (Array.isArray(g.boos) && g.boos.length <= n && g.boos.every(k => int(k, 0, n - 1)))) // absent in games begun before boos
+    && (g.stats === undefined || okStats(g.stats, n)) // absent in games begun before stats
     && each(g.scores, s => int(s, 0)) && each(g.banked, x => x === null || int(x, 0)) && each(g.decided, d => typeof d === 'boolean');
 }

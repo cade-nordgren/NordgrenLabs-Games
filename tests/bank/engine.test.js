@@ -98,6 +98,23 @@ test('after a seven each player may boo once, until the next roll', () => {
   assert.deepEqual([end.phase, boo(end, 0)], ['over', end], 'not once the game is over');
 });
 
+test('stats count lucky and bad sevens, points lost, boos received and rolls', () => {
+  let g = newGame({ names: ['A', 'B', 'C'], rounds: 2, first: 1 });
+  g = roll(g, [3, 4]); // B: a seven on a safe roll
+  g = roll(roll(g, [1, 2]), [2, 2]); // C, then A: three rolls, 77 in the bank
+  g = decide(decide(decide(g, 0, true), 1, false), 2, false); // A banks 77
+  g = roll(g, [6, 1]); // B ends the round: B and C lose 77 each
+  assert.deepEqual(g.stats, { rolls: 4, lucky: [0, 1, 0], bad: [0, 1, 0], boos: [0, 0, 0], lost: [0, 77, 77] });
+  g = boo(boo(g, 0), 1); // booing yourself counts too
+  assert.deepEqual(g.stats.boos, [0, 2, 0], 'boos go to whoever rolled the seven');
+  assert.ok(validState(g));
+  assert.ok(!validState({ ...g, stats: { ...g.stats, lost: [0, 77] } }) && !validState({ ...g, stats: 'x' }), 'only whole stats');
+  const { stats, ...old } = g;
+  assert.ok(validState(old), 'a game stored before stats existed is still a game');
+  assert.deepEqual(roll(old, [1, 1]).stats.rolls, 1, 'and counts from its next roll');
+  assert.equal(boo({ ...old, boos: [] }, 2).stats, undefined);
+});
+
 test('validState refuses a state that is not a game', () => {
   const g = roll(start(), [1, 2]);
   for (const bad of [null, {}, { ...g, v: 2 }, { ...g, phase: 'over' }, { ...g, dice: [0, 7] }, { ...g, scores: [1, 2] }, { ...g, turn: 3 },
