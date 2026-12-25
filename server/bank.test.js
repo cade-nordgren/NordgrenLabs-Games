@@ -148,6 +148,7 @@ test('a game: only the roller rolls, two rolls ask nothing, then everyone answer
   assert.match(g.msg, g.bust ? /rolled a seven/ : /^Everyone banked\.$/);
   assert.deepEqual(g.scores.slice(0, 2).every(s => s > 0), !g.bust);
   assert.equal((await act(P[2], id, { type: 'boo' })).body.reason, 'illegal', 'nothing is booed once the game is over');
+  assert.deepEqual([g.stats.rolls, g.stats.bad.reduce((a, b) => a + b), g.stats.lost.some(Boolean)], [g.n, +g.bust, g.bust], 'the final view carries the stats');
   if (g.bust) assert.equal((await act(P[0], id, { type: 'undo' }, r.body.version)).body.reason, 'illegal', 'a seven stands');
   else { // seat 0 banked, which left seat 1 the last one in: never asked, banked between rolls. The host takes that back.
     const u = ok(await act(P[0], id, { type: 'undo' }, r.body.version));
@@ -184,6 +185,7 @@ test('boo: once each after a seven, at any version, never on the undo stack, gon
   assert.equal((await act(P[1], id, { type: 'boo' })).body.reason, 'illegal', 'once each');
   b = ok(await act(P[0], id, { type: 'boo' }, r.body.version)); // an old version still counts
   assert.deepEqual(b.body.view.game.boos, [1, 0]);
+  assert.equal(b.body.view.game.stats.boos.reduce((x, y) => x + y), 2, 'and are counted for the final screen');
   b = ok(await act(P[roller(b.body.view.game)], id, { type: 'roll' }, b.body.version));
   assert.deepEqual(b.body.view.game.boos, []);
 });

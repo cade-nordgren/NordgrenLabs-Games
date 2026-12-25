@@ -106,6 +106,23 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 .bank { position: relative; min-height: 36px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-weight: 600; font-size: 15px; }
 .bank::after { content: ""; position: absolute; inset: -4px 0; }
 .took { text-align: right; color: var(--good); font: 700 14px var(--num); }
+/* Final scores with stats (owner, 2026-12-24): a card per player with a chip per stat, the winner ringed, and the
+   game's totals under them. 420px is about everything on that screen that is not cards. */
+#players.fin { padding: 0; overflow: visible; display: grid; gap: 6px; }
+#players.fin .row { display: flex; gap: 4px; padding: 0 6px 0 10px; border: 1px solid var(--edge); border-radius: 16px; min-height: clamp(46px, calc((100dvh - 420px) / 8 - 6px), 52px); }
+#players.fin .row.lead { box-shadow: 0 0 0 2px var(--accent), 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent); }
+#players.fin .who { flex: 1; min-width: 0; margin: 0 4px; }
+.sub { display: block; font: 700 13px/1.2 var(--num); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.chip { flex: none; min-width: 46px; height: 40px; padding: 0 3px; border-radius: 10px; background: var(--fill); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.chip b { font: 800 15px/1 var(--num); font-variant-numeric: tabular-nums; }
+.chip small { font: 600 9px/1 var(--text); color: var(--ink2); white-space: nowrap; }
+.chip.good b { color: var(--good); }
+.chip.bad b { color: var(--danger); }
+#totals { display: flex; margin-top: 6px; padding: 9px 0; border-radius: 16px; text-align: center; }
+#totals div { flex: 1; }
+#totals b { display: block; font: 800 18px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+#totals span { font-size: 11px; color: var(--ink2); }
+#game:has(.fin) #pot.final { padding-top: 6px; }
 
 .dock { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); margin-top: auto; padding: 10px; border-radius: 30px; display: grid; gap: 10px; }
 .spacer { height: 16px; }
@@ -361,6 +378,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
         <li>Between rolls, anyone can bank: the bank is added to their score and they sit out until the next round.</li>
         <li>Highest score after the last round wins.</li>
         <li>Online, everyone plays on their own phone. The roller taps Roll and everyone sees the dice. The first two rolls of a round go straight on; from the third roll, everyone still in taps Continue or holds Bank before the next player can roll. The last player in just rolls on, or holds Bank. The host can undo an answer, but never a roll. After a seven, everyone can tap Boo once before the next roll.</li>
+        <li>The final scores count each player’s lucky sevens (on a safe roll), bad sevens (the ones that ended a round), points lost to a seven and, online, boos.</li>
       </ul>
     </details>
   </main>
@@ -417,6 +435,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
     </div>
 
     <ul id="players" class="glass"></ul>
+    <div id="totals" class="glass" hidden></div>
     <div class="spacer"></div>
     </div>
 
@@ -491,7 +510,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 <script src="../config.js"></script>
 <script src="../platform.js"></script>
 <script type="module">
-import { applyRoll, roller, MAX_ONLINE } from './engine.js'; // the scoring rule and whose roll it is, shared with the server
+import { applyRoll, roller, tally, newStats, okStats, MAX_ONLINE } from './engine.js'; // the scoring rule and whose roll it is, shared with the server
 import { createNet, browserAuth, reasonText } from '../bomb/ui/net.js'; // Bomb's long-poll client, pointed at Bank's rooms
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -582,7 +601,7 @@ function start() {
 // g.turn is the roller, so starting it at the winner keeps the rotation, Undo and saves right with no extra field.
 function begin(first) {
   S.g = { round: 1, pot: 0, rolls: 0, turn: first, first, ended: false, bust: false, msg: '', dice: null,
-          scores: S.names.map(() => 0), banked: S.names.map(() => null) };
+          scores: S.names.map(() => 0), banked: S.names.map(() => null), stats: newStats(S.names.length) };
   S.off = null;
   scrollTo(0, 0);
   render();
@@ -590,6 +609,7 @@ function begin(first) {
 
 function roll(sum, doubles, dice) {
   change(g => {
+    tally(g, roller(g), sum);
     g.rolls++;
     g.dice = dice || null;
     g.turn = (roller(g) + 1) % S.names.length;
@@ -1188,11 +1208,24 @@ function renderGame() {
 
   // Standings: sorted by the setting. Rank and gap always count banked points.
   if (rows.length !== S.names.length) $('players').replaceChildren(...(rows = S.names.map(() => el('li'))));
+  // The final screen with stats. A game finished before stats were counted keeps the plain list.
+  const st = fin && okStats(g.stats, S.names.length) ? g.stats : null, sum = k => st[k].reduce((a, b) => a + b, 0);
+  const pair = (box, n, label, tag = 'small') => { box.append(el('b', '', n), el(tag, '', label)); return box; };
+  $('players').classList.toggle('fin', !!st);
+  $('players').classList.toggle('glass', !st);
+  $('totals').hidden = !st;
+  if (st) $('totals').replaceChildren(...[[S.rounds, S.rounds === 1 ? 'round' : 'rounds'], [st.rolls, 'rolls'], ...(on ? [[sum('boos'), 'boos']] : []), [sum('lost'), 'points lost']]
+    .map(([n, label]) => pair(el('div'), n, label, 'span')));
   const before = rows.map(r => r.getClientRects().length ? r.getBoundingClientRect().top : null);
   rows.forEach((li, i) => {
     const s = g.scores[i], leads = max > 0 && s === max;
-    li.className = `row${leads ? ' lead' : ''}${g.banked[i] !== null ? ' banked' : ''}`;
-    const who = el('div'), pts = el('div', 'pts');
+    li.className = `row${leads ? ' lead' : ''}${g.banked[i] !== null ? ' banked' : ''}${st ? ' glass' : ''}`;
+    const who = el('div', 'who'), pts = el('div', 'pts');
+    if (st) { // boos happen online only
+      who.append(el('span', 'name', S.names[i]), el('span', 'sub', s));
+      return li.replaceChildren(el('span', 'rank', 1 + g.scores.filter(x => x > s).length), who, pair(el('div', 'chip good'), st.lucky[i], 'lucky 7s'),
+        pair(el('div', 'chip bad'), st.bad[i], 'bad 7s'), ...(on ? [pair(el('div', 'chip'), st.boos[i], 'boos')] : []), pair(el('div', 'chip'), st.lost[i], 'lost'));
+    }
     who.append(el('span', 'name', S.names[i] + (!on || i === O.view.you || O.view.room.seats[i]?.connected ? '' : ' (away)')),
       el('span', 'gap', max === 0 ? '' : !leads ? `${max - s} behind` : winners.length > 1 ? 'Tied for first' : fin ? 'Winner' : 'Leading'));
     const proj = el('span', 'proj', inRound[i] && g.pot > 0 ? s + g.pot : '');

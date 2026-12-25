@@ -24,7 +24,8 @@ Everything in `bomb-online-contract.md` under **Basics**, **Errors common to eve
     | { v: 1, names, rounds, first, firstRolls,          // firstRolls: the roll for first, to show it
         round, pot, rolls, n,                            // rolls: this round's; n: every roll of the game
         turn, phase: 'roll' | 'decide' | 'over', dice: [a, b] | null, bust, msg,
-        scores: [...], banked: [null | amount...], decided: [bool...] },
+        scores: [...], banked: [null | amount...], decided: [bool...],
+        stats: { rolls, lucky: [...], bad: [...], boos: [...], lost: [...] } },
   you: 0..11
 }
 ```
@@ -50,6 +51,7 @@ Nothing is secret: the server rolls each pair of dice when the roller taps (`cry
 - `decide` carries the roll number `n` instead of relying on `expect`, so simultaneous answers all apply and a late one never lands on the next roll.
 - `skip` rolls for the roller in the `roll` phase and continues (passes) for a seat in the `decide` phase. There is no timer and no kicking.
 - The last seat in is never asked (owner, 2026-12-20): once one seat is left the phase is `roll` whether or not it has answered, its own rolls go back to `roll`, and from the third roll on it may send `decide` with `bank: true` in the `roll` phase. The screens call `bank: false` Continue.
+- `stats` (owner, 2026-12-24), for the final screen: `rolls` counts every roll; per seat, `lucky` is sevens on a safe roll, `bad` is sevens that ended a round, `boos` is boos received by whoever rolled the seven, and `lost` is the points left in the bank when a seven hit, for each seat still in. A game stored before stats has none until its next roll, and counts from there.
 - `boo` (owner, 2026-12-21): after a seven ends a round, `game.boos` lists the seats that booed, first to last; each seat may boo once, and the next roll empties the list. A boo is never put on the undo stack. A game stored before boos existed has no `boos` and is still valid.
 - `undo` (owner, 2026-12-20) puts back the game as it was before the last answer, one answer at a time, back to the last roll and never over it (a roll empties the stack, so dice are never rolled again). It can bring back a round, or the game, that the last bank ended. The stack is `undo` in the room's stored state, never in a view; `room.canUndo` says whether there is anything on it.
 
