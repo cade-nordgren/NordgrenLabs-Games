@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summit · NordgrenLabs Games</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Games">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<script>try{var p=localStorage.getItem('nl-games-theme');document.documentElement.dataset.theme=p==='light'||p==='dark'?p:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){}</script>
+<link rel="stylesheet" href="../style.css">
+<style>
+/* Player colours, brighter in dark. --f is the text on each colour (gold, and teal in dark, need dark text). */
+:root { --p0: light-dark(#e8483b, #ff5c4d); --p1: light-dark(#2563eb, #4d8dff); --p2: light-dark(#d99a00, #ffc233); --p3: light-dark(#0f9f8a, #2fd1b5);
+  --f0: #fff; --f1: #fff; --f2: #14202b; --f3: light-dark(#fff, #14202b); }
+/* The menu floats top right, a little below the system bar (as in Bank). */
+.menu { top: calc(max(10px, env(safe-area-inset-top)) + 14px); }
+.app { padding-top: calc(max(10px, env(safe-area-inset-top)) + 14px); }
+.menu .undo { position: absolute; top: 58px; right: 0; z-index: 1; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
+.menu .undo:disabled { opacity: 1; }
+.menu .undo:disabled svg { opacity: .35; }
+.menu.open:has(.undo:not([hidden])) .item { transform: translateY(calc((var(--i) + 1) * 58px)); }
+#setup > h1 { margin-top: 2px; }
+
+/* Setup (Bank's) */
+.group { padding: 16px; margin-bottom: 14px; }
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.note { margin: 10px 0 0; font-size: 14px; color: var(--ink2); }
+#roster, #saves { list-style: none; margin: 8px 0 0; padding: 0; }
+#savedGroup[open] summary { margin-bottom: 4px; }
+#savedGroup .note { margin: 0 0 8px; }
+#savedGroup .count { display: inline-block; width: 2.2em; height: .9em; vertical-align: -1px; margin-left: 6px; }
+#saves li.loading { min-height: 59px; align-items: center; }
+#roster li.loading { align-items: center; }
+#roster li, #add, #saves li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; }
+#roster input, #add input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; }
+#roster input:focus-visible, #add input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+#roster .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--pc); }
+.circle { width: 44px; height: 44px; padding: 7px; background-clip: content-box; border-radius: 50%; font-size: 20px; line-height: 1; flex: none; display: grid; place-items: center; }
+.circle.remove { background-color: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.circle.add { background-color: var(--accent); color: #fff; }
+.resume { flex: 1; min-width: 0; min-height: 58px; padding: 9px 0; text-align: left; }
+.resume strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume span { display: block; font-size: 14px; color: var(--ink2); }
+.resume:active:not(:disabled) { transform: none; opacity: .6; }
+#saves .btn.danger { flex: none; }
+details summary { font-weight: 600; cursor: pointer; }
+details ul { margin: 10px 0 0; padding-left: 20px; color: var(--ink2); font-size: 15px; }
+details li + li { margin-top: 6px; }
+#startHint { text-align: center; margin: 8px 0 0; }
+#setup > details { margin-top: 14px; }
+.appearance { display: flex; align-items: center; gap: 12px; }
+.appearance .segmented { flex: 1; }
+#settingsDone { margin-top: 10px; }
+
+/* Online: lobby, rejoin and the Reconnecting pill (Bank's). */
+.field { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; margin-top: 8px; }
+.field input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-size: 17px; }
+.field input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+#joinRow input { text-transform: uppercase; letter-spacing: .12em; font: 700 19px var(--num); }
+#joinRow input::placeholder { letter-spacing: 0; font: 400 17px var(--text); text-transform: none; }
+.btn.ink { background: var(--ink); color: var(--canvas); }
+.err { color: var(--danger); }
+.center { text-align: center; }
+.cap { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.code { font: 800 44px/1.1 var(--num); letter-spacing: .14em; margin: 4px 0 2px; padding-left: .14em; }
+.pair { display: flex; gap: 8px; }
+.pair .btn { flex: 1; }
+#lobby > h1 { margin: 2px 0 24px; }
+#lobbySeats { list-style: none; margin: 8px 0 0; padding: 0; }
+#lobbySeats li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; }
+#lobbySeats .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--pc); }
+#lobbySeats strong { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill { padding: 4px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 600; white-space: nowrap; }
+#lobby > .btn, #rejoinBox .btn { width: 100%; margin-top: 10px; }
+#lobby > #startRoom { margin-top: 0; }
+#joinGroup { margin-top: 14px; }
+#meGroup, #joinGroup { padding-bottom: 6px; }
+.conn { position: fixed; z-index: 25; top: calc(max(10px, env(safe-area-inset-top)) + 4px); left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 999px;
+  background: var(--glass-menu); color: var(--danger); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); white-space: nowrap; }
+
+/* Who goes first (Bank's) */
+#off > h1 { margin-top: 2px; }
+#offList { list-style: none; padding: 0; margin: 0; }
+#offList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--hair); min-height: 50px; }
+#offList li:first-child { border-top: 0; }
+#offList li.out { opacity: .4; }
+#offList li.now .name { color: var(--accent); }
+#offList .name { flex: 1; min-width: 0; }
+#offList b { font: 700 21px var(--num); }
+#offList .btn { min-height: 36px; font-size: 14px; }
+#offDie { display: flex; justify-content: center; padding: 18px 0 14px; }
+#offDie .slot { --h: 32px; }
+#off .btn { margin-top: 10px; }
+#off .btn:not(.primary) { width: 100%; }
+
+/* Dice: Crossix's cubes (ui/dice.js). Settled, only the front face shows, so there is no outline round a die. */
+.slot { --h: 26px; width: calc(var(--h) * 2); height: calc(var(--h) * 2); position: relative; flex: none; border-radius: 24%; background: var(--fill); }
+.slot.on { background: none; }
+.slot:not(.on) .die { display: none; }
+.die { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2, .8, .25, 1); }
+.face { position: absolute; inset: 0; border-radius: 24%; background: var(--die); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 18%; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face i { width: calc(var(--h) * .36); height: calc(var(--h) * .36); border-radius: 50%; }
+.face i.pip { background: var(--pip); }
+.face:nth-child(1) { transform: translateZ(var(--h)); }
+.face:nth-child(2) { transform: rotateY(180deg) translateZ(var(--h)); }
+.face:nth-child(3) { transform: rotateY(90deg) translateZ(var(--h)); }
+.face:nth-child(4) { transform: rotateY(-90deg) translateZ(var(--h)); }
+.face:nth-child(5) { transform: rotateX(90deg) translateZ(var(--h)); }
+.face:nth-child(6) { transform: rotateX(-90deg) translateZ(var(--h)); }
+.die.settled .face:not(.front) { visibility: hidden; }
+
+/* Game: the four-player layout from the design canvas. Player tiles, the mountain, then one card for the turn. */
+#game { display: grid; gap: 12px; align-content: start; }
+#game > h1 { margin: 2px 0 0; font-size: 32px; min-height: 48px; display: flex; align-items: center; }
+#strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+body.local #strip { margin-right: 58px; } /* clear of the Undo circle under the menu */
+.pl { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 7px; border-radius: 14px; font-size: 13px; }
+.pl.on { box-shadow: 0 0 0 3px var(--pc); font-weight: 700; }
+.pl .av { width: 30px; height: 30px; border-radius: 50%; background: var(--pc); color: var(--pf); display: grid; place-items: center; font: 800 15px var(--num); }
+.pl .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl .pips { display: flex; gap: 3px; }
+.pl .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--pc); }
+.pl .pips i.w { background: var(--pc); }
+.pl.away .nm { color: var(--ink2); }
+
+#board { --c: clamp(16px, calc((100dvh - 610px) / 14), 26px); display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; align-items: end; padding: 14px 8px 10px; border-radius: 22px; }
+.col { display: grid; gap: 3px; }
+.cell { height: var(--c); border-radius: 6px; background: var(--fill); display: grid; place-items: center; position: relative; }
+.cell b { font: 800 11px var(--num); color: var(--ink2); }
+.col.won .cell { background: color-mix(in srgb, var(--pc) 35%, transparent); }
+.col.won .cell.top { background: var(--pc); }
+.col.won .cell.top b { color: var(--pf); }
+/* Up to four markers share a step as a 2x2 group of dots. */
+.ms { display: flex; flex-wrap: wrap; justify-content: center; width: 16px; gap: 2px; }
+.m { width: 7px; height: 7px; border-radius: 50%; background: var(--pc); }
+.r { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(19px, calc(var(--c) - 2px)); aspect-ratio: 1; border-radius: 50%; background: #fff; border: 3px solid var(--pc); box-shadow: 0 2px 5px rgba(0, 0, 0, .35); }
+.lab { text-align: center; font: 800 14px var(--num); padding-top: 2px; }
+.lab.hot { color: var(--danger); }
+
+#turnCard { padding: 16px; border-radius: 22px; display: grid; gap: 14px; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.head > div { display: grid; gap: 2px; min-width: 0; }
+#status { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
+#event { margin: 0; color: var(--ink2); font-size: 14px; }
+#event:empty { display: none; }
+#risk { flex: none; padding: 6px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 700; white-space: nowrap; }
+#risk.high { background: var(--danger); color: #fff; }
+#climbers { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--ink2); }
+#climbers span { width: 20px; height: 20px; border-radius: 50%; border: 3px dashed var(--ink2); opacity: .7; }
+#climbers span.u { background: #fff; border: 3px solid var(--pc); box-shadow: 0 2px 5px rgba(0, 0, 0, .3); opacity: 1; }
+#climbers em { font-style: normal; margin-left: 4px; }
+#dice { display: flex; justify-content: center; gap: 18px; transition: opacity .3s; }
+#dice.dim { opacity: .45; }
+#opts { display: grid; gap: 8px; }
+#opts:empty { display: none; }
+#opts button { min-height: 52px; border-radius: 14px; background: var(--fill); display: flex; align-items: center; gap: 8px; padding: 8px 12px; text-align: left; }
+#opts .pr { padding: 5px 9px; border-radius: 10px; background: var(--pc); color: var(--pf); font: 600 14px var(--num); white-space: nowrap; }
+#opts .pr b { font-size: 16px; }
+#opts .pr.x { background: none; color: var(--ink2); opacity: .7; text-decoration: line-through; }
+#opts .lb { margin-left: auto; font-weight: 700; white-space: nowrap; }
+#acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#acts .btn { width: 100%; min-height: 54px; padding: 0 8px; border-radius: 16px; font-size: 17px; }
+#turnCard > .btn { width: 100%; }
+#turnCard > .btn.primary, #acts .btn.primary { border-radius: 16px; }
+#waitNote { margin: 0; text-align: center; }
+#waitNote:empty { display: none; }
+
+/* Phone in landscape: the mountain on the left, the turn on the right. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app { max-width: 960px; }
+  #game { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  #game > h1, #strip { grid-column: 1 / -1; }
+  #board { --c: clamp(14px, calc((100dvh - 200px) / 14), 22px); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="menu" id="menu" aria-label="Summit">
+    <button class="menu-trigger glass" aria-controls="menuItems">
+      <svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <button class="undo glass" id="undo" aria-label="Undo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H10"/></svg>
+    </button>
+    <div class="menu-items" id="menuItems">
+      <a class="item glass" id="gamesLink" href="../index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+        <span class="glass">Games</span>
+      </a>
+      <button class="item glass" id="endBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/></svg>
+        <span class="glass">End game</span>
+      </button>
+      <button class="item glass" id="rulesBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6"/></svg>
+        <span class="glass">Rules</span>
+      </button>
+      <button class="item glass" id="settingsBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span class="glass">Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <main id="setup">
+    <h1>Summit</h1>
+    <p class="lede">Climb, push your luck, claim three summits.</p>
+
+    <section class="glass group">
+      <h2 id="playTitle">Play</h2>
+      <div class="segmented" id="playSeg" role="group" aria-labelledby="playTitle">
+        <button value="phone">This phone</button>
+        <button value="online">Online</button>
+      </div>
+      <p class="note" id="playNote"></p>
+    </section>
+
+    <details class="glass group" id="savedGroup" hidden>
+      <summary id="savedSummary">Saved games</summary>
+      <p class="note" id="savedNote" role="status" hidden></p>
+      <ul id="saves"></ul>
+    </details>
+
+    <p class="note err" id="onlineNote" role="status" hidden></p>
+    <section class="glass group" id="rejoinBox" hidden>
+      <h2>Your room</h2>
+      <p class="note" id="rejoinNote"></p>
+      <button class="btn primary" id="rejoin">Rejoin</button>
+      <button class="btn" id="forget">Forget this room</button>
+    </section>
+    <section class="glass group" id="meGroup" hidden>
+      <h2>You</h2>
+      <div class="field"><input id="meName" maxlength="20" placeholder="Your name" aria-label="Your name" autocomplete="nickname" enterkeyhint="done"></div>
+    </section>
+
+    <section class="glass group" id="rosterGroup">
+      <div class="group-head"><h2>Players</h2><span class="note" id="rosterCount" style="margin: 0"></span></div>
+      <ul id="roster"></ul>
+      <form id="add">
+        <input id="newName" maxlength="20" placeholder="Add a player" aria-label="New player name" autocomplete="off" enterkeyhint="done">
+        <button class="circle add" aria-label="Add player">+</button>
+      </form>
+    </section>
+
+    <button class="btn primary" id="start">Start game</button>
+    <p class="note" id="startHint">Add at least two players to start.</p>
+    <button class="btn primary" id="create" hidden>Create room</button>
+    <section class="glass group" id="joinGroup" hidden>
+      <h2 id="joinTitle">Join a room</h2>
+      <form class="field" id="joinRow">
+        <input id="joinCode" maxlength="6" placeholder="6-letter code" aria-labelledby="joinTitle" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        <button class="btn ink" id="join">Join</button>
+      </form>
+    </section>
+
+    <details class="glass group">
+      <summary>How to play</summary>
+      <ul id="howTo">
+        <li>Two to four players. To start, everyone rolls one die: the highest goes first, a tie rolls again, then turns go round in order.</li>
+        <li>On your turn, roll four dice and pair them up. Each pair’s total is a column, 2 to 12. Pick a pairing and your climbers move up one step in each of its columns.</li>
+        <li>You have three climbers a turn, so you can work on three columns at most. If both totals of a pairing fit, you climb both; if only one fits, you climb that one.</li>
+        <li>After each climb, roll again or stop and bank: your markers move up to your climbers.</li>
+        <li>If a roll gives no column you can climb, you bust and this turn’s climb is lost. The bust risk shows the chance of that before you roll.</li>
+        <li>Bank the top of a column to claim that summit. Nobody climbs a claimed column again. The first to claim three summits wins.</li>
+        <li>Online, everyone plays on their own phone and the dice roll for everyone to see. If the player whose turn it is goes quiet for a minute, anyone can skip their turn.</li>
+      </ul>
+    </details>
+  </main>
+
+  <main id="lobby" hidden>
+    <h1>Online game</h1>
+    <section class="glass group center" aria-labelledby="codeTitle">
+      <p class="cap" id="codeTitle">Room code</p>
+      <div class="code" id="roomCode"></div>
+      <p class="note" style="margin: 0 0 12px">Friends open Summit, choose Online, then Join. Or send them the link.</p>
+      <div class="pair">
+        <button class="btn ink" id="share">Share link</button>
+        <button class="btn" id="copy">Copy code</button>
+      </div>
+      <p class="note" id="shareNote" role="status" hidden></p>
+    </section>
+    <section class="glass group">
+      <div class="group-head"><h2>Players</h2><span class="note" id="seatCount" style="margin: 0"></span></div>
+      <ul id="lobbySeats"></ul>
+    </section>
+    <p class="note center err" id="lobbyErr" role="status" hidden></p>
+    <button class="btn primary" id="startRoom">Start game</button>
+    <p class="note center" id="lobbyWait" role="status" hidden></p>
+    <button class="btn" id="leaveLobby">Leave</button>
+  </main>
+
+  <main id="off" hidden>
+    <h1>Who goes first?</h1>
+    <p class="lede">Everyone rolls one die. The highest goes first.</p>
+    <section class="glass group">
+      <ul id="offList"></ul>
+      <p class="note" id="offMsg" role="status"></p>
+      <div id="offDie" aria-hidden="true"><div class="slot on"></div></div>
+      <button class="btn primary" id="offRoll">Roll</button>
+    </section>
+    <button class="btn primary" id="offGo">Start game</button>
+    <button class="btn" id="offBack">Back</button>
+  </main>
+
+  <main id="game" hidden>
+    <h1>Summit</h1>
+    <div id="strip"></div>
+    <div class="glass" id="board" role="img"></div>
+    <section class="glass" id="turnCard">
+      <div class="head">
+        <div><p id="status" role="status"></p><p id="event"></p></div>
+        <span id="risk" hidden></span>
+      </div>
+      <div id="climbers"></div>
+      <div id="dice" role="img" aria-label="No roll yet"></div>
+      <div id="opts"></div>
+      <div id="acts">
+        <button class="btn" id="stopBtn">Stop and bank</button>
+        <button class="btn primary" id="roll">Roll</button>
+      </div>
+      <p class="note" id="waitNote" role="status"></p>
+      <button class="btn" id="skipBtn" hidden></button>
+      <button class="btn primary" id="again" hidden>Play again</button>
+      <button class="btn" id="edit" hidden>Change players</button>
+    </section>
+  </main>
+</div>
+
+<p class="conn" id="conn" role="status" hidden>Reconnecting</p>
+
+<dialog class="sheet glass" id="endSheet" aria-labelledby="endTitle">
+  <div>
+    <h2 id="endTitle"></h2>
+    <p id="endNote"></p>
+    <button class="btn primary" id="saveExit">Save and exit</button>
+    <button class="btn danger" id="discard"></button>
+    <button class="btn" id="keep"></button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="rules" aria-labelledby="rulesTitle">
+  <div>
+    <h2 id="rulesTitle">How to play</h2>
+    <ul id="rulesList" style="margin: 0; padding-left: 20px; color: var(--ink2); font-size: 15px; display: grid; gap: 6px"></ul>
+    <button class="btn" id="rulesDone">Done</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="settings" aria-labelledby="settingsTitle">
+  <div>
+    <h2 id="settingsTitle">Settings</h2>
+    <h3 id="themeTitle">Appearance</h3>
+    <div class="appearance">
+      <div class="segmented" id="themeSeg" role="group" aria-labelledby="themeTitle">
+        <button value="system">System</button>
+        <button value="light">Light</button>
+        <button value="dark">Dark</button>
+      </div>
+      <svg class="theme-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(45 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(90 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(135 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(180 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(225 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(270 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(315 12 12)"/>
+        <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>
+        <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <div class="account" id="account" hidden><h3>Account</h3></div>
+    <button class="btn" id="settingsDone">Done</button>
+  </div>
+</dialog>
+
+<template id="xIcon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></template>
+
+<script src="../config.js"></script>
+<script src="../platform.js"></script>
+<script type="module">
+import { H, MAX_ONLINE, options, bustRisk, newGame, roll, choose, stop, summits, climbersOut, validState } from './engine.js'; // the rules, shared with the server
+import { createNet, browserAuth, reasonText } from '../bomb/ui/net.js'; // Bomb's long-poll client, pointed at Summit's rooms
+import { mountDie, showDie } from '../crossix/ui/dice.js'; // Crossix's dice
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text; // textContent, never innerHTML: names are user input
+  return e;
+};
+const xIcon = () => $('xIcon').content.firstElementChild.cloneNode(true);
+const listOf = names => new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const d6 = () => 1 + Math.floor(Math.random() * 6);
+const colList = cols => listOf(cols.map(i => String(i + 2)));
+
+// Who rolls first: of the players still in (cand), those who rolled the highest. More than one means they roll again.
+const leaders = (cand, v) => { const top = Math.max(...cand.map(i => v[i])); return cand.filter(i => v[i] === top); };
+console.assert(leaders([0, 1, 2], [3, 6, 6]).join() === '1,2', 'a tie for highest keeps only the tied');
+
+// A saved or autosaved game is outside data: check its shape before playing it.
+const okGame = s => !!s && Array.isArray(s.names) && s.names.length >= 2 && s.names.length <= MAX_ONLINE && validState(s.g)
+  && s.g.names.length === s.names.length && Array.isArray(s.hist) && s.hist.every(h => h && typeof h.g === 'string');
+
+// ---- State: saved on every change so a refresh or a sleeping phone loses nothing. It belongs to whoever was signed in.
+const KEY = 'nl-summit-v1';
+const me = NL.identity();
+let S = { names: me ? [me.displayName] : [], g: null, hist: [], saveId: null, createdAt: null, off: null, owner: NL.person(),
+  play: 'phone', myName: me?.displayName || '' };
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && Array.isArray(saved.names) && (saved.g === null || okGame(saved)) && (!saved.owner || saved.owner === S.owner)) {
+    S = { ...S, ...saved, owner: S.owner };
+  }
+  const o = S.off;
+  if (o && !(Array.isArray(o.v) && o.v.length === S.names.length && Array.isArray(o.cand) && o.cand.length && o.cand.every(i => i in o.v))) S.off = null;
+} catch {}
+if (S.play !== 'online') S.play = 'phone';
+if (typeof S.myName !== 'string') S.myName = '';
+S.names = S.names.filter(n => typeof n === 'string').slice(0, MAX_ONLINE);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(inRoom() ? { ...S, ...O.local } : S)); } catch {} };
+NL.ready.then(i => {
+  if (!me && i?.displayName && !S.names.length && S.g === null && !inRoom()) S.names.push(i.displayName);
+  if (!S.myName && i?.displayName) S.myName = i.displayName;
+  if (!S.g) render();
+});
+NL.account($('account'));
+
+// Every game action goes through here, so it can be undone (a roll can't: the dice were seen).
+function change(fn, isRoll) {
+  const next = fn(S.g);
+  if (next === S.g) return;
+  S.hist.push({ g: JSON.stringify(S.g), roll: !!isRoll });
+  if (S.hist.length > 300) S.hist.shift();
+  S.g = next;
+  render();
+}
+const canUndo = () => S.hist.length > 0 && !rolling && !S.hist.at(-1).roll;
+function undo() {
+  if (!canUndo()) return;
+  S.g = JSON.parse(S.hist.pop().g);
+  render();
+}
+
+function start() {
+  S.names = S.names.map(n => n.trim()).filter(Boolean).slice(0, MAX_ONLINE);
+  if (S.names.length < 2) return render();
+  Object.assign(S, { g: null, hist: [], saveId: null, createdAt: null, off: { cand: S.names.map((_, i) => i), v: S.names.map(() => null), tied: null, rounds: [] } });
+  scrollTo(0, 0);
+  render();
+}
+function begin(first) {
+  S.g = newGame({ names: S.names.slice(), first, firstRolls: S.off.rounds || [] });
+  S.off = null;
+  scrollTo(0, 0);
+  render();
+}
+
+// ---- Saved games, through the shared NL.saves adapter.
+async function saveGame() {
+  const now = new Date().toISOString();
+  if (!S.saveId) Object.assign(S, { saveId: crypto.randomUUID(), createdAt: now });
+  if (!S.createdAt) S.createdAt = (await NL.saves.get(S.saveId).catch(() => null))?.createdAt || now;
+  return NL.saves.put({
+    schemaVersion: 1, id: S.saveId, game: 'summit', personPublicId: NL.person(),
+    title: listOf(S.names), status: S.g.phase === 'over' ? 'finished' : 'in_progress',
+    createdAt: S.createdAt, updatedAt: now,
+    state: { names: S.names, g: S.g, hist: S.hist.slice(-50) },
+  });
+}
+async function resume(id) {
+  const r = await NL.saves.get(id).catch(() => null);
+  if (!r || !okGame(r.state)) {
+    savesNote = 'Could not open that save. Check your connection and try again.';
+    return drawSaves();
+  }
+  const { names, g, hist } = r.state;
+  Object.assign(S, { names, g, hist, off: null, saveId: r.id, createdAt: r.createdAt });
+  render();
+}
+function saveStatus({ names, g }) {
+  if (g.phase === 'over') return `Finished, ${names[g.winner]} won`;
+  return `Summits ${summits(g).join(', ')}`;
+}
+
+let shown = NL.saves.cached('summit'), loadingSaves = !shown, savesNote = '';
+const newestFirst = (a, b) => b.updatedAt.localeCompare(a.updatedAt);
+const NOT_SYNCED = { save_limit: 'Not synced: 200 saves is the limit, delete one', too_large: 'Not synced: too large to upload', refused: 'Not synced: the server refused it' };
+const OPEN_KEY = 'nl-summit-saved-open';
+try { $('savedGroup').open = sessionStorage.getItem(OPEN_KEY) === '1'; } catch {}
+$('savedGroup').ontoggle = () => { try { sessionStorage.setItem(OPEN_KEY, $('savedGroup').open ? '1' : '0'); } catch {} };
+async function refreshSaves() {
+  try {
+    shown = await NL.saves.list('summit');
+    savesNote = '';
+  } catch {
+    savesNote = shown ? 'Could not reach the server. Showing the last known list.' : 'Could not load saved games.';
+  }
+  loadingSaves = false;
+  drawSaves();
+}
+addEventListener('nl-saves', () => { if (!S.g) refreshSaves(); });
+function drawSaves() {
+  const recs = (shown || []).filter(r => okGame(r.state)), group = $('savedGroup');
+  group.hidden = S.play === 'online' || (!loadingSaves && !savesNote && !recs.length);
+  group.setAttribute('aria-busy', loadingSaves);
+  $('savedSummary').replaceChildren('Saved games', loadingSaves ? el('span', 'skeleton count') : recs.length ? ` (${recs.length})` : '');
+  $('savedNote').textContent = savesNote;
+  $('savedNote').hidden = !savesNote;
+  if (savesNote && !shown) {
+    const retry = el('button', 'btn', 'Try again');
+    retry.onclick = () => { loadingSaves = true; savesNote = ''; drawSaves(); refreshSaves(); };
+    $('saves').replaceChildren(retry);
+    return;
+  }
+  const skeleton = () => { const li = el('li', 'loading'); li.append(el('span', 'skeleton line')); return li; };
+  $('saves').replaceChildren(...(loadingSaves ? [skeleton(), skeleton()] : recs.map(saveRow)));
+}
+function saveRow(r) {
+  const li = el('li'), open = el('button', 'resume'), del = el('button');
+  const when = new Date(r.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const sync = r.pending ? ` · ${NOT_SYNCED[r.pending] || 'Not synced yet'}` : '';
+  open.append(el('strong', '', r.title), el('span', '', `${saveStatus(r.state)} · ${when}${sync}`));
+  open.onclick = () => resume(r.id);
+  // Two-step delete in place (Bank's): the X turns into Delete until the confirm tap, a tap elsewhere, or 4 seconds.
+  let disarm = null;
+  const arm = on => {
+    disarm?.();
+    disarm = null;
+    del.className = on ? 'btn danger' : 'circle remove';
+    del.replaceChildren(on ? 'Delete' : xIcon());
+    del.setAttribute('aria-label', on ? `Confirm delete ${r.title}` : `Delete ${r.title}`);
+    if (!on) return;
+    const away = e => { if (!del.contains(e.target)) arm(false); };
+    const timer = setTimeout(() => arm(false), 4000);
+    document.addEventListener('pointerdown', away, true);
+    disarm = () => { clearTimeout(timer); document.removeEventListener('pointerdown', away, true); };
+  };
+  del.onclick = () => {
+    if (!disarm) return arm(true);
+    arm(false);
+    removeSave(r);
+  };
+  arm(false);
+  li.append(open, del);
+  return li;
+}
+async function removeSave(r) {
+  shown = (shown || []).filter(x => x.id !== r.id);
+  savesNote = '';
+  drawSaves();
+  try {
+    await NL.saves.remove(r.id);
+    shown = (shown || []).filter(x => x.id !== r.id);
+  } catch {
+    shown = [...(shown || []).filter(x => x.id !== r.id), r].sort(newestFirst);
+    savesNote = 'Could not delete that save. Check your connection and try again.';
+  }
+  drawSaves();
+}
+
+// ---- Online (docs/plans/summit-online-contract.md). The server holds the game and rolls the dice; this phone shows
+// the server's view (put in S.g, so the same screen draws it) and remembers the room it is in, to offer a rejoin.
+const ROOM = 'nl-summit-room', IN_ROOM = 'nl-summit-in-room';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const REASONS = {
+  full: 'That room is full: four players is the most.', not_your_turn: 'It is not your turn.',
+  not_away: 'They are back, so they can play their own turn.', not_started: 'The game has not started.',
+  stale: 'That roll is over. Here is the board now.', illegal: 'That is not allowed now.',
+};
+const why = r => REASONS[r] || reasonText(r);
+let O = { view: null, off: null, local: null, error: '', net: 'ok' }, busy = false;
+function inRoom() { return !!O.view; }
+const net = createNet({
+  base: '/api/summit/rooms', fetch: (...a) => fetch(...a), auth: browserAuth, doc: document, win: window,
+  onView: adoptView,
+  onState: s => { O.net = s; render(); },
+  onGone: w => leaveRoom(w ? why(w) : 'That room is gone: everyone left, or it was idle for a day.', !!w),
+});
+const roomMemory = () => { try { const r = JSON.parse(localStorage.getItem(ROOM)); return r && UUID.test(r.id) && /^[A-Z]{6}$/.test(r.code) ? r : null; } catch { return null; } };
+const remember = r => { try { localStorage.setItem(ROOM, JSON.stringify(r)); sessionStorage.setItem(IN_ROOM, r.id); } catch {} };
+const forgetRoom = () => { try { localStorage.removeItem(ROOM); sessionStorage.removeItem(IN_ROOM); } catch {} };
+function leaveRoom(message = '', keep = false) {
+  net.close();
+  if (!keep) forgetRoom();
+  if (O.local) Object.assign(S, O.local);
+  O = { view: null, off: null, local: null, error: message, net: 'ok' };
+  rolling = false;
+  render();
+}
+function adoptView(view) {
+  if (!view) return;
+  const first = !inRoom(), was = O.view?.game, g = view.game;
+  if (first) O.local = { names: S.names, g: S.g, hist: S.hist };
+  O.view = view;
+  remember({ id: view.room.id, code: view.room.code });
+  if (!g) O.off = null;
+  else if (g.rollOff) O.off = g.rollOff;
+  else if (was?.rollOff) O.off = { names: g.names, rounds: g.firstRolls, cur: g.names.map(() => null), win: g.first };
+  showView();
+}
+function showView() {
+  const v = O.view;
+  if (!v) return;
+  const g = v.game?.rollOff ? null : v.game;
+  Object.assign(S, { names: g ? g.names : v.room.seats.map(s => s.name), hist: [], g });
+  render();
+}
+async function onlineSend(action) {
+  if (busy) return false;
+  busy = true;
+  O.error = '';
+  render();
+  const r = await net.send(action);
+  busy = false;
+  if (!r.ok) O.error = why(r.reason);
+  render();
+  return r.ok;
+}
+async function enterRoom(kind) {
+  const name = S.myName.trim();
+  if (!name) { O.error = 'Enter your name first.'; render(); $('meName').focus(); return; }
+  if (busy) return;
+  busy = true; O.error = ''; render();
+  const r = kind === 'create' ? await net.create({ name }) : await net.join({ code: $('joinCode').value.trim().toUpperCase(), name });
+  busy = false;
+  O.error = r.ok ? '' : why(r.reason);
+  render();
+}
+async function leaveSeat() {
+  if (busy) return;
+  busy = true;
+  const r = await net.send({ type: 'LEAVE' });
+  busy = false;
+  if (r.ok || r.reason === 'not_found') leaveRoom();
+  else { O.error = why(r.reason); render(); }
+}
+function renderOnlineSetup() {
+  const mem = roomMemory();
+  $('onlineNote').textContent = O.error;
+  $('onlineNote').hidden = !O.error;
+  $('rejoinBox').hidden = !mem;
+  if (mem) $('rejoinNote').textContent = `You were in room ${mem.code}. Your seat is kept while the game lasts.`;
+  if (document.activeElement !== $('meName')) $('meName').value = S.myName;
+  for (const id of ['create', 'join', 'rejoin']) $(id).disabled = busy;
+}
+$('meName').oninput = () => { S.myName = $('meName').value; save(); };
+$('create').onclick = () => enterRoom('create');
+$('joinCode').oninput = () => { const i = $('joinCode'), v = i.value.replace(/\s/g, '').toUpperCase(); if (v !== i.value) i.value = v; };
+$('joinRow').onsubmit = e => {
+  e.preventDefault();
+  if (!/^[A-Za-z]{6}$/.test($('joinCode').value.trim())) { O.error = 'A room code is six letters.'; render(); return; }
+  enterRoom('join');
+};
+$('rejoin').onclick = () => { const m = roomMemory(); if (m) { O.error = ''; net.open(m.id); } };
+$('forget').onclick = () => { forgetRoom(); render(); };
+
+function renderLobby() {
+  const v = O.view, r = v.room, host = v.you === r.host, n = r.seats.length;
+  $('roomCode').textContent = r.code;
+  $('roomCode').setAttribute('aria-label', `Room code ${[...r.code].join(' ')}`);
+  $('seatCount').textContent = `${n} of ${MAX_ONLINE} seated`;
+  $('lobbySeats').replaceChildren(...r.seats.map((s, i) => {
+    const li = el('li'), dot = el('span', 'dot');
+    dot.style.setProperty('--pc', `var(--p${i})`);
+    li.append(dot, el('strong', '', s.name), el('span', 'pill', i === r.host ? 'Host' : s.connected ? 'Ready' : 'Away'));
+    return li;
+  }));
+  $('startRoom').hidden = !host;
+  $('startRoom').disabled = busy || n < 2;
+  $('startRoom').textContent = n < 2 ? 'Waiting for players' : `Start game with ${n}`;
+  $('lobbyWait').hidden = host;
+  $('lobbyWait').textContent = `Waiting for ${r.seats[r.host]?.name || 'the host'} to start.`;
+  $('lobbyErr').textContent = O.error;
+  $('lobbyErr').hidden = !O.error;
+}
+$('startRoom').onclick = () => onlineSend({ type: 'START' });
+$('leaveLobby').onclick = leaveSeat;
+const shareNote = text => { $('shareNote').textContent = text; $('shareNote').hidden = false; };
+$('share').onclick = async () => {
+  const code = O.view.room.code, url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?room=${code}`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Summit', text: `Join my Summit game: room ${code}`, url }); return; }
+    await navigator.clipboard.writeText(url);
+    shareNote('Link copied.');
+  } catch (e) { if (e?.name !== 'AbortError') shareNote(`Copy this link: ${url}`); }
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(O.view.room.code); shareNote('Code copied.'); } catch { shareNote(`The code is ${O.view.room.code}.`); }
+};
+
+// ---- Dice: four of Crossix's cubes in the turn card, one for the roll for first.
+const SLOTS = [0, 1, 2, 3].map(() => el('div', 'slot'));
+$('dice').append(...SLOTS);
+const DICE = SLOTS.map(mountDie);
+const offDieEl = mountDie($('offDie').firstElementChild);
+let rolling = false, shownRoll = null; // shownRoll: which roll the dice show, so each roll spins once
+// Turns the four dice to vals; spin for a new roll. Resolves when they land.
+const spinDice = (vals, spin) => Promise.all(vals.map((v, k) => { SLOTS[k].classList.add('on'); return showDie(DICE[k], v, spin ? 2 : 0, k); }));
+// The dice this game shows now: the roll being chosen, else the roll that just busted.
+const tableDice = g => g.dice ?? (g.last?.k === 'bust' ? g.last.dice : null);
+
+// This phone rolls: the dice turn, then the roll lands.
+function rollHere() {
+  if (rolling || S.g.phase !== 'roll') return;
+  const vals = [d6(), d6(), d6(), d6()], calm = still();
+  rolling = !calm;
+  shownRoll = S.g.n + 1;
+  spinDice(vals, !calm).then(() => { rolling = false; if (S.g) change(g => roll(g, vals), true); });
+  if (calm) return;
+  render();
+}
+
+// ---- Who goes first on this phone: one die each, rolled on screen. Ties for the highest roll again.
+const offNext = () => S.off.cand.find(c => S.off.v[c] === null);
+function offRoll(i, v) {
+  const o = S.off;
+  o.v[i] = v;
+  o.tied = null;
+  if (offNext() === undefined) {
+    o.rounds = [...(o.rounds || []), o.v.slice()];
+    o.cand = leaders(o.cand, o.v);
+    if (o.cand.length > 1) { o.tied = o.v[o.cand[0]]; o.cand.forEach(c => o.v[c] = null); }
+  }
+  render();
+}
+let offSpin = 0;
+$('offRoll').onclick = () => {
+  if (inRoom()) return onlineSend({ type: 'firstRoll' });
+  const o = S.off, i = offNext();
+  if (rolling || i === undefined) return;
+  const v = d6();
+  rolling = !still();
+  render();
+  showDie(offDieEl, v, 2).then(() => { rolling = false; if (S.off === o) offRoll(i, v); });
+};
+$('offGo').onclick = () => { if (inRoom()) { O.off = null; return render(); } begin(S.off.cand[0]); };
+$('offBack').onclick = () => { S.off = null; render(); };
+
+function renderOff() {
+  if (inRoom()) return renderOnlineOff();
+  $('offBack').hidden = false;
+  const o = S.off, now = offNext(), win = o.cand.length === 1 ? o.cand[0] : null;
+  $('offList').replaceChildren(...S.names.map((n, i) => {
+    const li = el('li', i === (win ?? now) ? 'now' : o.cand.includes(i) ? '' : 'out');
+    li.append(el('span', 'name', n), el('b', '', o.v[i] ?? '–'));
+    return li;
+  }));
+  $('offMsg').textContent = win !== null ? `${S.names[win]} goes first.`
+    : `${o.tied ? `Tied on ${o.tied}, so ${listOf(o.cand.map(i => S.names[i]))} roll again. ` : ''}${S.names[now]}, roll the die.`;
+  $('offRoll').hidden = win !== null;
+  $('offRoll').disabled = rolling;
+  $('offGo').hidden = win === null;
+}
+
+// Online: everyone taps Roll on their own phone and the server rolls. Anyone can roll for a phone away a minute.
+function renderOnlineOff() {
+  const o = O.off, you = O.view.you, seats = O.view.room.seats, done = o.win != null;
+  const who = done ? [] : o.rounds.reduce((cand, r) => leaders(cand, r), o.names.map((_, i) => i));
+  const todo = who.filter(i => o.cur[i] === null);
+  const shownV = i => o.cur[i] ?? (who.includes(i) ? null : o.rounds.findLast(r => r[i] !== null)?.[i] ?? null);
+  const mine = shownV(you), key = `${o.rounds.filter(r => r[you] !== null).length + (o.cur[you] !== null)}:${mine}`;
+  if (mine && offDieEl.dataset.shown !== key) {
+    offDieEl.dataset.shown = key;
+    if (!still()) { offSpin = Date.now() + 800; setTimeout(render, 810); }
+    showDie(offDieEl, mine, still() ? 0 : 2);
+  }
+  const spinning = Date.now() < offSpin, fin = done && !spinning;
+  $('offBack').hidden = true;
+  $('offList').replaceChildren(...o.names.map((n, i) => {
+    const li = el('li', (fin ? o.win === i : i === you && who.includes(i)) ? 'now' : done || who.includes(i) ? '' : 'out');
+    li.append(el('span', 'name', n));
+    if (todo.includes(i) && i !== you && !seats[i]?.connected) {
+      const b = el('button', 'btn', 'Roll for them');
+      b.setAttribute('aria-label', `Roll for ${n}, who is away`);
+      b.disabled = busy;
+      b.onclick = () => onlineSend({ type: 'skip', seat: i });
+      li.append(b);
+    }
+    li.append(el('b', '', (i === you && spinning ? null : shownV(i)) ?? '–'));
+    return li;
+  }));
+  const tied = !done && o.rounds.length ? `${listOf(who.map(i => o.names[i]))} tied on ${o.rounds.at(-1)[who[0]]} and roll again. ` : '';
+  $('offMsg').textContent = O.error ? O.error : spinning ? '\u00a0' : done ? `${o.names[o.win]} rolled highest and goes first.`
+    : tied + (todo.includes(you) ? 'Tap Roll.' : `Waiting for ${listOf(todo.map(i => o.names[i]))} to roll.`);
+  $('offRoll').hidden = !todo.includes(you);
+  $('offRoll').disabled = busy;
+  $('offGo').hidden = !fin;
+}
+
+// ---- The game screen.
+function renderGame() {
+  const g = S.g, on = inRoom(), you = on ? O.view.you : -1, over = g.phase === 'over';
+  const name = i => on && i === you ? 'You' : S.names[i];
+  const mine = !over && (!on || g.turn === you); // this phone plays this turn
+  const seats = on ? O.view.room.seats : null;
+  const pc = k => `--pc:var(--p${k});--pf:var(--f${k})`;
+  document.body.classList.toggle('local', !on);
+
+  // A new roll spins the dice on every phone (this phone's own roll already spun in rollHere).
+  const dice = tableDice(g), rollNo = dice ? g.n : null;
+  if (dice && rollNo !== shownRoll) {
+    const fresh = shownRoll !== null && !still();
+    shownRoll = rollNo;
+    if (fresh) { rolling = true; spinDice(dice, true).then(() => { rolling = false; render(); }); }
+    else spinDice(dice, false);
+  }
+  // Between rolls the dice keep the last roll's faces, dimmed.
+
+  // Player tiles: summits as three dots, a ring on whoever's turn it is.
+  const won = summits(g);
+  $('strip').replaceChildren(...S.names.map((n, i) => {
+    const t = el('div', `pl glass${!over && i === g.turn ? ' on' : ''}${on && i !== you && !seats[i]?.connected ? ' away' : ''}`);
+    t.style.cssText = pc(i);
+    t.setAttribute('role', 'img');
+    t.setAttribute('aria-label', `${n}, ${won[i]} of 3 summits${!over && i === g.turn ? ', their turn' : ''}${on && i !== you && !seats[i]?.connected ? ', away' : ''}`);
+    const pips = el('span', 'pips');
+    for (let k = 0; k < 3; k++) pips.append(el('i', k < won[i] ? 'w' : ''));
+    t.append(el('span', 'av', (n || '?')[0].toUpperCase()), el('span', 'nm', on && i === you ? 'You' : n), pips);
+    return t;
+  }));
+
+  // The mountain. A claimed column is tinted in its owner's colour; the climbers are white rings.
+  const runner = i => over ? null : g.run[i];
+  $('board').replaceChildren(...H.map((h, i) => {
+    const w = g.claimed[i], col = el('div', `col${w >= 0 ? ' won' : ''}`);
+    if (w >= 0) col.style.cssText = pc(w);
+    for (let s = h; s >= 1; s--) {
+      const cell = el('div', s === h ? 'cell top' : 'cell');
+      const at = w >= 0 ? [] : S.names.map((_, p) => p).filter(p => g.prog[p][i] === s);
+      if (at.length) {
+        const ms = el('span', 'ms');
+        for (const p of at) { const m = el('span', 'm'); m.style.cssText = pc(p); ms.append(m); }
+        cell.append(ms);
+      } else if (s === h) cell.append(el('b', '', i + 2));
+      if (runner(i) === s) { const r = el('span', 'r'); r.style.cssText = pc(g.turn); cell.append(r); }
+      col.append(cell);
+    }
+    col.append(el('div', `lab${runner(i) !== null ? ' hot' : ''}`, i + 2));
+    return col;
+  }));
+  $('board').setAttribute('aria-label', 'The mountain, columns 2 to 12. ' + g.claimed.flatMap((w, i) => w >= 0 ? [`${S.names[w]} holds ${i + 2}.`] : []).join(' ')
+    + (over ? '' : ` ${name(g.turn)} ${on && g.turn === you ? 'have' : 'has'} climbers on ${g.run.some(x => x !== null) ? colList(g.run.flatMap((v, i) => v === null ? [] : [i])) : 'nothing yet'}.`));
+
+  // Status, and what last happened.
+  const cur = S.names[g.turn], out = climbersOut(g);
+  let st;
+  if (over) st = on && g.winner === you ? 'You claimed three summits. You win!' : `${S.names[g.winner]} claimed three summits and wins!`;
+  else if (rolling) st = on && g.turn === you ? 'Rolling…' : `${cur} is rolling…`;
+  else if (mine) st = g.phase === 'choose' ? `${on ? 'Pick' : cur + ', pick'} your climb.` : out ? `${on ? 'Roll' : cur + ': roll'} again, or stop and bank.` : `${on ? 'Your' : cur + '’s'} turn. Roll the dice.`;
+  else st = g.phase === 'choose' ? `${cur} is picking a climb…` : out ? `${cur} is deciding whether to push on…` : `${cur}’s turn.`;
+  $('status').textContent = st;
+  const L = g.last;
+  let ev = '';
+  if (!rolling) {
+    if (L?.k === 'bust') ev = `${name(L.p)} rolled ${L.dice.join(' ')} and busted${L.lost?.length ? `, losing the climb on ${colList(L.lost)}` : ''}.`;
+    else if (L?.k === 'stop') ev = `${name(L.p)} banked ${colList(L.cols)}.${L.won.length ? ` Summit ${colList(L.won)} claimed!` : ''}`;
+    else if (L?.k === 'skip') ev = `${name(L.p)}’s turn was skipped.`;
+    else if (!g.turns && !out && g.phase === 'roll') ev = `${name(g.first)} rolled highest and ${on && g.first === you ? 'go' : 'goes'} first.`;
+  }
+  $('event').textContent = on && O.error ? O.error : ev;
+  $('event').classList.toggle('err', on && !!O.error);
+
+  // Bust risk before rolling on, once climbers are out.
+  const risk = !over && g.phase === 'roll' && out && !rolling ? bustRisk(g) : null;
+  $('risk').hidden = risk === null;
+  $('risk').textContent = `Bust risk ${risk}%`;
+  $('risk').classList.toggle('high', risk >= 40);
+
+  $('climbers').hidden = over;
+  $('climbers').style.cssText = pc(g.turn);
+  $('climbers').replaceChildren(...[0, 1, 2].map(k => el('span', k < out ? 'u' : '')), el('em', '', out === 3 ? 'All 3 climbers out' : `${out} of 3 climbers out`));
+
+  $('dice').hidden = over;
+  $('dice').classList.toggle('dim', !rolling && g.phase !== 'choose');
+  $('dice').setAttribute('aria-label', rolling ? 'Dice rolling' : dice ? `Dice: ${dice.join(', ')}` : 'No roll yet');
+
+  // The climbs: each shows how the dice pair up; a pair that can't climb is struck through.
+  const opts = !rolling && g.phase === 'choose' ? options(g, g.dice) : [];
+  $('opts').replaceChildren(...opts.map(o => {
+    const b = el('button'), [x, y] = o.cols;
+    b.style.cssText = pc(g.turn);
+    for (const { d: [a, c], used } of o.pairs) { const p = el('span', used ? 'pr' : 'pr x', `${a} + ${c} = `); p.append(el('b', '', a + c)); b.append(p); }
+    b.append(el('span', 'lb', o.cols.length === 1 ? `Climb ${x + 2}` : x === y ? `${x + 2} twice` : 'Climb both'));
+    b.setAttribute('aria-label', o.cols.length === 1 ? `Climb ${x + 2}` : x === y ? `Climb ${x + 2} twice` : `Climb ${x + 2} and ${y + 2}`);
+    b.disabled = !mine || busy;
+    b.onclick = () => on ? onlineSend({ type: 'choose', n: g.n, cols: o.cols }) : change(s => choose(s, o.cols));
+    return b;
+  }));
+
+  // Roll and Stop take the climbs' place once a climb is picked.
+  $('acts').hidden = over || opts.length > 0 || (on && !mine);
+  $('roll').disabled = !mine || g.phase !== 'roll' || rolling || busy;
+  $('stopBtn').disabled = !mine || g.phase !== 'roll' || !out || rolling || busy;
+
+  // Online: a way past a phone that has gone quiet (the server allows it after a minute unseen), and the rematch votes.
+  const voted = on ? O.view.room.rematch : [];
+  const away = on && !over && !rolling && g.turn !== you && !seats[g.turn]?.connected;
+  $('skipBtn').hidden = !away;
+  $('skipBtn').textContent = `Skip ${cur}’s turn, who is away`;
+  $('skipBtn').disabled = busy;
+  $('waitNote').textContent = on && over && voted.length ? `${voted.length} of ${S.names.length} want to play again.` : '';
+  $('again').hidden = $('edit').hidden = !over;
+  $('again').textContent = on && voted.includes(you) ? 'Waiting for the others' : 'Play again';
+  $('again').disabled = on && (busy || voted.includes(you));
+  $('edit').textContent = on ? 'Leave room' : 'Change players';
+}
+$('roll').onclick = () => inRoom() ? onlineSend({ type: 'roll' }) : rollHere(); // online the server rolls
+$('stopBtn').onclick = () => inRoom() ? onlineSend({ type: 'stop', n: S.g.n }) : change(stop);
+$('skipBtn').onclick = () => onlineSend({ type: 'skip', seat: S.g.turn });
+
+// Keep the screen on while an online game is in play: a sleeping phone stops polling and shows as away.
+let wake = null;
+function keepAwake(on) {
+  if (!on) { const w = wake; wake = null; w?.then(s => s?.release()).catch(() => {}); return; }
+  if (wake || document.hidden || !navigator.wakeLock) return;
+  const p = wake = navigator.wakeLock.request('screen').then(
+    s => { s.addEventListener('release', () => { if (wake === p) wake = null; }); return s; },
+    () => { if (wake === p) wake = null; return null; });
+}
+const awake = () => inRoom() && !!O.view.game && O.view.room.phase !== 'over';
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(awake()); });
+
+// ---- Rendering
+const showPlay = NL.segmented($('playSeg'), v => { S.play = v; O.error = ''; render(); });
+const showTheme = NL.segmented($('themeSeg'), v => { NL.theme.set(v); showTheme(v); });
+NL.menu($('menu'));
+
+function renderSetup() {
+  const waiting = !NL.settled && !S.names.length;
+  const placeholder = () => { const li = el('li', 'loading'); li.setAttribute('aria-hidden', 'true'); li.append(el('span', 'skeleton line')); return li; };
+  $('roster').replaceChildren(...(waiting ? [placeholder()] : []), ...S.names.map((n, i) => {
+    const li = el('li'), dot = el('span', 'dot'), input = el('input'), rm = el('button', 'circle remove');
+    dot.style.setProperty('--pc', `var(--p${i})`);
+    input.value = n; input.maxLength = 20;
+    input.setAttribute('aria-label', `Player ${i + 1} name`);
+    input.oninput = () => { S.names[i] = input.value; save(); gateStart(); };
+    rm.append(xIcon());
+    rm.setAttribute('aria-label', `Remove ${n || 'player ' + (i + 1)}`);
+    rm.onclick = () => { S.names.splice(i, 1); render(); };
+    li.append(dot, input, rm);
+    return li;
+  }));
+  $('add').hidden = S.names.length >= MAX_ONLINE;
+  $('rosterCount').textContent = `${S.names.length} of ${MAX_ONLINE}`;
+  gateStart();
+  const online = S.play === 'online';
+  showPlay(S.play);
+  $('playNote').textContent = online ? 'Everyone plays on their own phone in a room, two to four players.' : 'Pass one phone around the table, two to four players.';
+  for (const id of ['rosterGroup', 'start']) $(id).hidden = online;
+  for (const id of ['meGroup', 'create', 'joinGroup']) $(id).hidden = !online;
+  if (online) { $('startHint').hidden = true; renderOnlineSetup(); }
+  else $('onlineNote').hidden = $('rejoinBox').hidden = true;
+  drawSaves();
+}
+function gateStart() {
+  const ready = S.names.filter(n => n.trim()).length >= 2;
+  $('start').disabled = !ready;
+  $('startHint').hidden = ready || S.play === 'online';
+}
+
+function render() {
+  save();
+  const on = inRoom(), lobby = on && !O.view.game, off = on ? !!O.off : !S.g && !!S.off, playing = !!S.g && !off && !lobby;
+  keepAwake(awake());
+  $('setup').hidden = playing || off || lobby;
+  $('lobby').hidden = !lobby;
+  $('off').hidden = !off;
+  $('game').hidden = !playing;
+  $('gamesLink').hidden = playing;
+  $('endBtn').hidden = !(playing || (on && !lobby));
+  $('undo').hidden = !playing || on;
+  $('undo').disabled = !canUndo();
+  $('conn').hidden = !(on && O.net === 'offline');
+  if (!playing) document.body.classList.remove('local');
+  lobby ? renderLobby() : playing ? renderGame() : off ? renderOff() : renderSetup();
+}
+
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const n = $('newName').value.trim();
+  if (!n || S.names.length >= MAX_ONLINE) return;
+  S.names.push(n);
+  $('newName').value = '';
+  render();
+  if (S.names.length < MAX_ONLINE) $('newName').focus();
+};
+$('start').onclick = start;
+$('undo').onclick = undo;
+$('again').onclick = () => inRoom() ? onlineSend({ type: 'REMATCH' }) : start();
+const toSetup = () => { Object.assign(S, { g: null, hist: [], saveId: null, createdAt: null, off: null }); render(); refreshSaves(); };
+$('edit').onclick = () => inRoom() ? leaveSeat() : toSetup();
+
+// ---- Sheets. Esc and a backdrop click close them (for End game that means keep playing).
+for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d) d.close(); };
+$('endBtn').onclick = () => {
+  const fin = S.g?.phase === 'over', online = inRoom();
+  $('endTitle').textContent = online ? (fin ? 'Leave the room?' : 'Leave this game?') : fin ? 'Leave the final board?' : 'End this game?';
+  $('endNote').textContent = online ? (fin ? 'Your seat goes to whoever joins next.' : 'Your seat stays in the game, and the others can skip your turns. Rejoin from Online while the game lasts.')
+    : fin ? 'Save the result to see it again later.' : 'Save it to pick up later from Saved games.';
+  $('saveExit').hidden = online || !S.g;
+  $('discard').textContent = online ? 'Leave' : fin ? 'Exit without saving' : 'End without saving';
+  $('keep').textContent = fin ? 'Back to the board' : 'Keep playing';
+  $('endSheet').showModal();
+};
+$('saveExit').onclick = async () => {
+  let saved;
+  try { saved = await saveGame(); } catch { $('endNote').textContent = 'Could not save on this device.'; return; }
+  shown = NL.saves.cached('summit') || [saved, ...(shown || []).filter(x => x.id !== saved.id)];
+  loadingSaves = false;
+  $('endSheet').close();
+  toSetup();
+};
+$('discard').onclick = () => {
+  $('endSheet').close();
+  if (!inRoom()) return toSetup();
+  if (O.view.room.phase === 'over') return leaveSeat();
+  leaveRoom('', true); // mid-game: the seat stays, so keep the room to rejoin
+};
+$('keep').onclick = () => $('endSheet').close();
+$('rulesList').replaceChildren(...[...$('howTo').children].map(li => li.cloneNode(true)));
+$('rulesBtn').onclick = () => $('rules').showModal();
+$('rulesDone').onclick = () => $('rules').close();
+$('settingsBtn').onclick = () => { showTheme(NL.theme.get()); $('settings').showModal(); };
+$('settingsDone').onclick = () => $('settings').close();
+
+// ---- Start: a room link joins (or fills in the code); a reload while in a room reopens it.
+const linkCode = new URLSearchParams(location.search).get('room');
+if (linkCode !== null) history.replaceState(null, '', location.pathname);
+const joinLink = () => {
+  S.play = 'online';
+  $('joinCode').value = linkCode.toUpperCase();
+  if (S.myName.trim()) enterRoom('join');
+  else { O.error = 'Enter your name, then tap Join.'; queueMicrotask(() => $('meName').focus()); }
+};
+if (linkCode && /^[A-Za-z]{6}$/.test(linkCode)) {
+  if (S.g) saveGame().then(() => { toSetup(); joinLink(); render(); }, () => {});
+  else joinLink();
+} else if (!S.g && S.play === 'online') {
+  let again = null;
+  try { again = sessionStorage.getItem(IN_ROOM); } catch {}
+  const mem = roomMemory();
+  if (mem && again === mem.id) net.open(mem.id);
+}
+render();
+if (!S.g) refreshSaves();
+</script>
+</body>
+</html>
