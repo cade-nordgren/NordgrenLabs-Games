@@ -83,8 +83,10 @@ secrets → copy Bomb's handoff**.
 1. **Spec, verbatim.** Put the owner's words in `docs/plans/<game>-spec-owner-<date>.md`, with each later ruling
    quoted and dated. Ask about real rule gaps before building (who goes first, tie rules, end condition, player count,
    one phone or online). My own calls go in a "decisions the owner can reverse" list, never presented as rulings.
-2. **Prototype as claude.ai artifacts first** (Lowdown, Summit, Triad, Chain sheet, Crossix boards were done this
-   way): a design canvas of the screens, then a playable pass-and-play page with the rules as pure functions and
+2. **Prototype as claude.ai artifacts first, always two of them** (owner, 2026-12-29: "I like when games do a design
+   sheet and an artifact so I can test play"; Lowdown, Summit, Triad, Chain sheet, Crossix boards were done this
+   way): a design sheet (canvas) of the screens, and a playable pass-and-play artifact the owner can play alone on one
+   phone. Hand both links over together. The playable one has with the rules as pure functions and
    in-page rule checks. Private to the owner. Every rule is pending until the owner rules it. Sources go in
    `C:\Users\cades\Projects\artifacts\<game>\` (or `C:\Users\cades\Projects\<game>\`) with a `RULINGS.md`.
 3. **Port to the site when the owner says "add it to Games"**: branch `<game>` in its own worktree
