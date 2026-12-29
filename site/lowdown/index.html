@@ -21,12 +21,12 @@
 /* Lowdown's own tokens (design canvas, 2026-12-28), named apart from style.css: --cedge is the face's hairline,
    --cshadow the card shadow, --btn the dark Discard button, --cnum the card numerals (not rounded). */
 :root{--deep:rgba(255,255,255,.82);--muted:#6e6e73;--btn:#1d1d1f;--onbtn:#fff;--face:#fff;
-  --line:rgba(0,0,0,.08);--cedge:rgba(0,0,0,.16);--ring:rgba(0,0,0,.7);--glow2:rgba(0,0,0,.04);--turn:rgba(0,113,227,.1);--turnEdge:rgba(0,113,227,.45);--cshadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.07);
+  --line:rgba(0,0,0,.08);--cedge:rgba(0,0,0,.16);--ring:rgba(0,0,0,.7);--glow2:rgba(0,0,0,.04);--turn:rgba(0,113,227,.1);--turnEdge:rgba(0,113,227,.45);--glowT:rgba(0,113,227,.16);--accentT:#0066cc;--cshadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.07);
   --neg:#8944ab;--zero:#0058d0;--low:#1f7a3a;--mid:#946200;--high:#d70015;
   --ambient:radial-gradient(90% 45% at 0% 0%,rgba(0,113,227,.08),transparent 70%),radial-gradient(80% 40% at 100% 100%,rgba(137,68,171,.06),transparent 70%);
   --cnum:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
 :root[data-theme="dark"]{--deep:rgba(28,28,30,.78);--muted:#98989f;--btn:#f5f5f7;--onbtn:#000;
-  --face:linear-gradient(180deg,#2e2e31,#242426);--line:rgba(255,255,255,.1);--cedge:rgba(255,255,255,.09);--ring:rgba(255,255,255,.75);--glow2:rgba(255,255,255,.06);--turn:rgba(64,156,255,.2);--turnEdge:rgba(64,156,255,.6);
+  --face:linear-gradient(180deg,#2e2e31,#242426);--line:rgba(255,255,255,.1);--cedge:rgba(255,255,255,.09);--ring:rgba(255,255,255,.75);--glow2:rgba(255,255,255,.06);--turn:rgba(64,156,255,.2);--turnEdge:rgba(64,156,255,.6);--glowT:rgba(64,156,255,.24);--accentT:#6cb6ff;
   --cshadow:0 1px 0 rgba(255,255,255,.05) inset,0 6px 18px rgba(0,0,0,.5);
   --neg:#d08cff;--zero:#5eb1ff;--low:#30d158;--mid:#ffd60a;--high:#ff6961;
   --ambient:radial-gradient(90% 45% at 0% 0%,rgba(64,156,255,.13),transparent 70%),radial-gradient(80% 40% at 100% 100%,rgba(208,140,255,.1),transparent 70%)}
@@ -77,35 +77,49 @@ h3{font-size:18px;margin:26px 0 10px}
 .lobby .list{text-align:left;margin:18px 0}
 
 /* Table */
-#table{display:grid;grid-template-rows:auto auto auto auto 1fr;gap:8px;max-width:640px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 16px calc(6px + env(safe-area-inset-bottom));min-height:100svh}
-.bar{display:flex;align-items:center;gap:8px;min-height:48px;padding-right:60px;font-size:14px;color:var(--muted)}
-.bar .sp{flex:1}
-.opps{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+#table{display:grid;grid-template-rows:auto auto auto 1fr;gap:8px;max-width:640px;margin:0 auto;padding:max(10px,calc(env(safe-area-inset-top) + 4px)) 12px calc(6px + env(safe-area-inset-bottom));min-height:100svh}
+/* The boards share the top row with the menu circle, kept clear of it on the right */
+/* Up to four boards a row (two rows from five players); fitBoard sets --oc (columns) and --mc (a small card's width) so they always fit */
+.opps{display:grid;grid-template-columns:repeat(var(--oc,2),max-content);gap:6px;padding-bottom:4px;padding-right:60px}
 .opp{flex:none;padding:6px 8px;border-radius:14px;background:var(--deep);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.12);scroll-snap-align:start}
 .opp.self{border-color:var(--ring);box-shadow:0 0 0 .5px var(--ring),0 8px 24px rgba(0,0,0,.12)}
 .opp.on{background:var(--turn);border-color:var(--turnEdge)}
 .opp.self.on{border-color:var(--ring)}
-.opp .who{font-size:13px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;max-width:90px}
+.opp .who{font-size:13px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;max-width:calc(var(--mc,21px) * 4 + 6px);font-size:clamp(11px,calc(var(--mc,21px) * .62),13px)}
 .opp .who b{font-weight:600;font-variant-numeric:tabular-nums}
 .opp .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mini{display:grid;grid-template-columns:repeat(var(--cols,4),21px);gap:2px}
-.opps.many{gap:6px}.opps.many .mini{grid-template-columns:repeat(var(--cols,4),16px)}.opps.many .mini .card b{font-size:10px}.opps.many .who{max-width:72px}
+.mini{display:grid;grid-template-columns:repeat(var(--cols,4),var(--mc,21px));gap:2px}
 .mini .card{border-radius:3px;box-shadow:inset 0 0 0 1px var(--cedge)}
 .mini .card::before,.mini .card::after{display:none}
 .mini .card.back{--bgc:#1a254a;outline:0}
-.mini .card b{font-size:12px}
-.say{min-height:62px;margin:0;font-size:17px;font-weight:600;letter-spacing:-.02em;line-height:1.3}
+.mini .card b{font-size:max(9px,calc(var(--mc,21px) * .57))}
+.say{min-height:64px;margin:0;font-size:17px;font-weight:600;letter-spacing:-.02em;line-height:1.3}
 .say small{display:block;font-weight:400;color:var(--muted);font-size:14px}
 .center{display:flex;justify-content:center;align-items:flex-end;gap:14px}
-.pile{display:grid;grid-template-rows:auto 30px;align-items:center;gap:4px;justify-items:center;font-size:12px;font-weight:500;color:var(--muted);width:clamp(56px,16vw,80px)}
+.pile{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 30px;align-items:center;gap:4px;justify-items:center;font-size:12px;font-weight:500;color:var(--muted);width:clamp(56px,16vw,80px)}
 .pile>button,.pile>.card,.pile>.empty-pile{width:100%}
 .drawn>.lbl{color:var(--ink)}
 .divider{width:1.5px;align-self:stretch;background:var(--line);margin:0 4px}
 .me{display:grid;justify-items:center;gap:8px;align-content:start}
-.me .who{font-size:14px;color:var(--muted)}
-.mine{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:8px;width:calc(min(100%,460px,max(220px,calc((100svh - 445px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .93))) * var(--cols,4) / 4)} /* cards keep their size as columns clear */
-.pile .btn{min-height:30px;height:30px;padding:0 12px;font-size:13px;white-space:nowrap}
+.me .who{display:flex;align-items:center;gap:6px;max-width:100%;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.me .who>span{overflow:hidden;text-overflow:ellipsis}.me .who>.pill{flex:none}
+#meWho:not(:empty)::before{content:"\00b7\00a0"}#lastPill:not([hidden])+#meWho::before{content:none}
+/* --cw (card width) is set by fitBoard in ui/app.js to fill the room left under the piles; cards keep their size as columns clear */
+.mine{display:grid;grid-template-columns:repeat(var(--cols,4),var(--cw,60px));gap:8px}
+/* Discard, Put back and Take back stay as wide as the card above them (a little over), so the pile never grows; the tap area is 44px tall */
+.pile .btn{position:relative;min-height:28px;height:28px;width:calc(100% + 14px);margin:0 -7px;padding:0 4px;font-size:13px;white-space:nowrap}
+.pile .btn::after{content:"";position:absolute;inset:-8px 0}
 .pile .btn.dark{background:var(--btn);color:var(--onbtn)}
+/* Your turn: the screen lights up (a blue glow, a ring round your board, the prompt in blue); while others play, the piles and your board rest a little dimmer */
+#table::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .45s ease;
+  background:radial-gradient(120% 55% at 50% 100%,var(--glowT),transparent 70%),radial-gradient(90% 30% at 50% 0%,var(--glowT),transparent 70%)}
+#table.myturn::before{opacity:1}
+.mine{position:relative}
+.mine::after{content:"";position:absolute;inset:-6px;border-radius:14px;box-shadow:0 0 0 1.5px var(--turnEdge),0 0 26px var(--glowT);opacity:0;transition:opacity .3s;pointer-events:none}
+#table.myturn .mine::after{opacity:1}
+#table.myturn .say{color:var(--accentT)}
+#table .center,#table .mine{transition:opacity .3s}
+#table.wait .center,#table.wait .mine{opacity:.7}
 .pill{padding:2px 9px;border-radius:999px;background:var(--high);color:var(--onbtn);font-size:12px;font-weight:600;white-space:nowrap}
 
 dialog.sheet ul{margin:0;padding-left:20px;color:var(--ink2);font-size:15px}
@@ -202,7 +216,6 @@ tfoot td{font-weight:700;border:0}
 </main>
 
 <section id="table" hidden>
-  <div class="bar"><span id="roundInfo"></span><span class="pill" id="lastPill" hidden></span><span class="sp"></span><span class="note" id="netNote" role="status"></span></div>
   <div class="opps" id="opps"></div>
   <p class="say" id="say" aria-live="polite"></p>
   <div>
@@ -215,7 +228,7 @@ tfoot td{font-weight:700;border:0}
   </div>
   <div class="me">
     <div class="mine" id="mine"></div>
-    <div class="who" id="meWho"></div>
+    <div class="who"><span id="roundInfo"></span><span class="pill" id="lastPill" hidden></span><span id="meWho"></span><span class="note" id="netNote" role="status"></span></div>
   </div>
 </section>
 

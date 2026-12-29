@@ -253,6 +253,22 @@ function gridHTML(gr, pi, opts) {
 const HANDOFF = 450;
 let turnWas = null, turnFrom = null, turnAt = -1e9, turnKey = '';
 
+// My cards are as big as the room under the piles allows: three rows of 5:7 cards, 8px apart, as wide as four columns fit.
+// iOS home-screen apps open one status bar short (platform.js keeps --short), so the screen height counts it back.
+function fitBoard(again) {
+  const t = $('table'); if (t.hidden) return;
+  const o = $('opps'), os = getComputedStyle(o), oc = Math.min(o.children.length, 4) || 1;
+  const ow = o.clientWidth - parseFloat(os.paddingLeft) - parseFloat(os.paddingRight); // 24: a board's padding, border and card gaps
+  o.style.setProperty('--oc', oc); o.style.setProperty('--mc', Math.max(10, Math.min(21, Math.floor(((ow - (oc - 1) * 6) / oc - 24) / 4))) + 'px');
+  const cs = getComputedStyle(t), who = $('meWho').parentNode;
+  const h = innerHeight + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--short')) || 0);
+  const room = h - ($('mine').getBoundingClientRect().top + scrollY) - who.offsetHeight - 8 - parseFloat(cs.paddingBottom);
+  const w = t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const cw = Math.max(40, Math.floor(Math.min((room - 16) / 4.2, (w - 24) / 4, 110))) + 'px';
+  if (t.style.getPropertyValue('--cw') !== cw) { t.style.setProperty('--cw', cw); if (!again) fitBoard(true); } // a big change can move what's above, so measure once more
+}
+addEventListener('resize', () => fitBoard());
+
 function renderTable() {
   const g = game, p = myIdx(), playing = g.phase === 'play', now = performance.now();
   if (turnKey !== code + ':' + g.round || !playing) { turnKey = code + ':' + g.round; turnWas = null; }
@@ -263,7 +279,7 @@ function renderTable() {
   const upCount = i => g.grids[i].filter(c => c.u).length; // opening flips are face up in the view
   const lastTurns = g.phase === 'play' && g.ender !== null;
   $('roundInfo').textContent = lastTurns ? `Round ${num(g.round)}` : `Table ${code} · Round ${num(g.round)}`;
-  $('lastPill').hidden = !lastTurns; // in the top bar, so the table doesn't move when last turns start
+  $('lastPill').hidden = !lastTurns; // in the line under my board, so the table doesn't move when last turns start
   if (lastTurns) {
     $('lastPill').textContent = `Last turns · ${num(g.left)} left`;
     $('lastPill').title = `${g.ender === p ? 'You have' : pname(g.ender) + ' has'} turned every card. ${num(g.left)} turn${g.left === 1 ? '' : 's'} left.`;
@@ -280,7 +296,6 @@ function renderTable() {
 
   // Every board, yours included, in turn order; yours is outlined, the one to move is highlighted.
   // Top right of each: what its face-up cards add up to.
-  $('opps').classList.toggle('many', g.players.length > 3);
   $('opps').innerHTML = g.players.map((id, i) => {
     const gr = g.grids[i];
     const shown = gr.reduce((s, c) => s + (!c.x && c.u ? num(c.c) : 0), 0);
@@ -318,10 +333,14 @@ function renderTable() {
       : myTurn && (g.hold ? !c.x : g.needFlip ? !c.x && !c.u : false);
     const b = gridHTML(gr, p, c => ({ mine: true, can: can(c), pi: p, stagger }));
     mineEl.innerHTML = b.html; mineEl.style.setProperty('--cols', b.n);
-    mineEl.classList.toggle('on', myTurn || (g.phase === 'flip' && f < 2));
+    const mine = myTurn || (g.phase === 'flip' && f < 2);
+    mineEl.classList.toggle('on', mine);
+    if (mine && !$('table').classList.contains('myturn') && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(25); // Android; iOS allows a tick only inside a tap
+    $('table').classList.toggle('myturn', mine);
+    $('table').classList.toggle('wait', playing && !mine);
     const pts = g.phase === 'scored' || g.phase === 'over' ? g.rounds.at(-1).pts[p] : gr.reduce((s, c) => s + (!c.x && c.u ? num(c.c) : 0), 0);
-    $('meWho').textContent = `You · ${g.phase === 'play' || g.phase === 'flip' ? `showing ${pts}` : `${pts} this round`} · total ${num(g.totals[p])}`;
-  } else { mineEl.innerHTML = ''; $('meWho').textContent = 'You are watching this game.'; }
+    $('meWho').textContent = `${g.phase === 'play' || g.phase === 'flip' ? 'Your' : `You ${pts} this round ·`} total ${num(g.totals[p])}`;
+  } else { mineEl.innerHTML = ''; $('meWho').textContent = 'You are watching'; }
   seen = nextSeen;
 
   // Words
@@ -333,7 +352,7 @@ function renderTable() {
   } else if (playing) {
     if (g.turn === p) {
       const t = num(top);
-      say = g.needFlip ? 'Turn over one of your face-down cards, or take the card back.'
+      say = g.needFlip ? 'Turn over a face-down card, or take the card back.'
         : g.hold?.from === 'deck' ? `You drew ${an(g.hold.c)} ${num(g.hold.c)}. Tap a card to swap it in, or discard it.`
         : g.hold ? `Tap one of your cards to swap the ${num(g.hold.c)} in.`
         : `${g.ender !== null ? 'Your last turn' : 'Your turn'}: draw from the deck${top === undefined ? '' : ` or take the ${t}`}.`;
@@ -346,6 +365,7 @@ function renderTable() {
     small = lastLine(g);
   }
   if (!handoff) $('say').innerHTML = `${esc(say)}<small>${esc(small)}</small>`; // during the hand-off the last prompt stays
+  fitBoard();
 }
 
 function openScores(manual) {
