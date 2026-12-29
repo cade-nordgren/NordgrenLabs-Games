@@ -722,8 +722,11 @@ $('dice').append(...SLOTS);
 const DICE = SLOTS.map(mountDie);
 const offDieEl = mountDie($('offDie').firstElementChild);
 let rolling = false, shownRoll = null; // shownRoll: which roll the dice show, so each roll spins once
+// A die shown for the first time has no pose to turn from (its slot hid it), so it would appear without spinning:
+// show it on some face first.
+const showFirst = die => { const s = die.parentNode; if (!s.classList.contains('on')) { s.classList.add('on'); showDie(die, d6(), 0); } };
 // Turns the four dice to vals; spin for a new roll. Resolves when they land.
-const spinDice = (vals, spin) => Promise.all(vals.map((v, k) => { SLOTS[k].classList.add('on'); return showDie(DICE[k], v, spin ? 2 : 0, k); }));
+const spinDice = (vals, spin) => Promise.all(vals.map((v, k) => { showFirst(DICE[k]); return showDie(DICE[k], v, spin ? 2 : 0, k); }));
 // The dice this game shows now: the roll being chosen, else the roll that just busted.
 const tableDice = g => g.dice ?? (g.last?.k === 'bust' ? g.last.dice : null);
 
@@ -762,7 +765,7 @@ $('offRoll').onclick = () => {
   render();
   Promise.all(who.map((c, k) => {
     const d = offDie(c);
-    d.parentNode.classList.add('on');
+    showFirst(d);
     d.dataset.v = vals[k];
     return showDie(d, vals[k], 2, k);
   })).then(() => { rolling = false; if (S.off === o) offRolled(who, vals); });
@@ -775,14 +778,13 @@ function renderOff() {
   $('offBack').hidden = false;
   $('offDie').hidden = true;
   const o = S.off, win = o.cand.length === 1 ? o.cand[0] : null;
-  $('offList').replaceChildren(...S.names.map((n, i) => {
+  // The rows are rebuilt only between rolls: moving a die mid-roll would stop it turning.
+  if (!rolling) $('offList').replaceChildren(...S.names.map((n, i) => {
     const li = el('li', i === win ? 'now' : o.cand.includes(i) ? '' : 'out'), d = offDie(i), slot = d.parentNode, v = offShown(o, i);
-    if (!rolling) { // the faces follow the state, except while a roll spins
-      slot.classList.toggle('on', v !== null);
-      if (v !== null && d.dataset.v !== String(v)) { d.dataset.v = v; showDie(d, v, 0); }
-    }
+    slot.classList.toggle('on', v !== null);
+    if (v !== null && d.dataset.v !== String(v)) { d.dataset.v = v; showDie(d, v, 0); }
     slot.setAttribute('role', 'img');
-    slot.setAttribute('aria-label', rolling && o.v[i] === null && o.cand.includes(i) ? 'Rolling' : v === null ? 'Not rolled yet' : `Rolled ${v}`);
+    slot.setAttribute('aria-label', v === null ? 'Not rolled yet' : `Rolled ${v}`);
     li.append(el('span', 'name', n), slot);
     return li;
   }));
