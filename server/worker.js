@@ -7,6 +7,7 @@ import { CROSSIX } from './crossix.js';
 import { BANK } from './bank.js';
 import { SUMMIT } from './summit.js';
 import { LOWDOWN } from './lowdown.js';
+import { TRIAD } from './triad.js';
 import { handleSalad, saladAllow } from './salad.js';
 
 const REQUIRED = ['CLERK_PUBLISHABLE_KEY', 'CLERK_JWT_KEY', 'CLERK_ISSUER'];
@@ -48,7 +49,7 @@ export default {
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       const id = /^\/api\/saves\/([^/]+)$/.exec(pathname)?.[1];
-      const room = /^\/api\/(bomb|crossix|bank|summit|lowdown)\/rooms(?:\/([^/]+)(\/actions)?)?$/.exec(pathname);
+      const room = /^\/api\/(bomb|crossix|bank|summit|lowdown|triad)\/rooms(?:\/([^/]+)(\/actions)?)?$/.exec(pathname);
       const allow = pathname === '/api/me' || pathname === '/api/saves' ? 'GET' : id ? 'GET, PUT, DELETE'
         : room ? (room[2] && !room[3] && room[2] !== 'join' ? 'GET' : 'POST') : saladAllow(pathname);
       if (!allow) return json(404, { error: 'not_found' });
@@ -62,7 +63,7 @@ export default {
       try {
         if (room) {
           return json(...await handleRooms(env.DB, request, r.personPublicId, room[2], !!room[3], searchParams.get('since'),
-            { crossix: CROSSIX, bank: BANK, summit: SUMMIT, lowdown: LOWDOWN }[room[1]] || BOMB));
+            { crossix: CROSSIX, bank: BANK, summit: SUMMIT, lowdown: LOWDOWN, triad: TRIAD }[room[1]] || BOMB));
         }
         if (pathname.startsWith('/api/salad/')) return json(...await handleSalad(env.DB, request, r.personPublicId, pathname, searchParams));
         return json(...await handleSaves(env.DB, request, r.personPublicId, id, searchParams.get('game')));
