@@ -257,6 +257,9 @@ let turnWas = null, turnFrom = null, turnAt = -1e9, turnKey = '';
 // iOS home-screen apps open one status bar short (platform.js keeps --short), so the screen height counts it back.
 function fitBoard(again) {
   const t = $('table'); if (t.hidden) return;
+  const o = $('opps'), os = getComputedStyle(o), oc = Math.min(o.children.length, 4) || 1;
+  const ow = o.clientWidth - parseFloat(os.paddingLeft) - parseFloat(os.paddingRight); // 24: a board's padding, border and card gaps
+  o.style.setProperty('--oc', oc); o.style.setProperty('--mc', Math.max(10, Math.min(21, Math.floor(((ow - (oc - 1) * 6) / oc - 24) / 4))) + 'px');
   const cs = getComputedStyle(t), who = $('meWho').parentNode;
   const h = innerHeight + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--short')) || 0);
   const room = h - ($('mine').getBoundingClientRect().top + scrollY) - who.offsetHeight - 8 - parseFloat(cs.paddingBottom);
@@ -293,7 +296,6 @@ function renderTable() {
 
   // Every board, yours included, in turn order; yours is outlined, the one to move is highlighted.
   // Top right of each: what its face-up cards add up to.
-  $('opps').classList.toggle('many', g.players.length > 3);
   $('opps').innerHTML = g.players.map((id, i) => {
     const gr = g.grids[i];
     const shown = gr.reduce((s, c) => s + (!c.x && c.u ? num(c.c) : 0), 0);
@@ -331,7 +333,11 @@ function renderTable() {
       : myTurn && (g.hold ? !c.x : g.needFlip ? !c.x && !c.u : false);
     const b = gridHTML(gr, p, c => ({ mine: true, can: can(c), pi: p, stagger }));
     mineEl.innerHTML = b.html; mineEl.style.setProperty('--cols', b.n);
-    mineEl.classList.toggle('on', myTurn || (g.phase === 'flip' && f < 2));
+    const mine = myTurn || (g.phase === 'flip' && f < 2);
+    mineEl.classList.toggle('on', mine);
+    if (mine && !$('table').classList.contains('myturn') && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(25); // Android; iOS allows a tick only inside a tap
+    $('table').classList.toggle('myturn', mine);
+    $('table').classList.toggle('wait', playing && !mine);
     const pts = g.phase === 'scored' || g.phase === 'over' ? g.rounds.at(-1).pts[p] : gr.reduce((s, c) => s + (!c.x && c.u ? num(c.c) : 0), 0);
     $('meWho').textContent = `${g.phase === 'play' || g.phase === 'flip' ? 'Your' : `You ${pts} this round ·`} total ${num(g.totals[p])}`;
   } else { mineEl.innerHTML = ''; $('meWho').textContent = 'You are watching'; }
