@@ -1,4 +1,4 @@
-// Crossix screens. All rules live in ../engine; this file dispatches actions and draws state.
+// Qwixx screens. All rules live in ../engine; this file dispatches actions and draws state.
 import { LANES, LAST, POINTS, MARKS_BEFORE_LAST, MAX_PENALTIES, MAX_PLAYERS, MAX_ONLINE, score, standings } from '../engine/lanes.js';
 import { canMark, isSkipped, cellChoice, pickedCells, canEnd, whiteSum, noPicks } from '../engine/moves.js';
 import { newGame, reduce, validState, endReason, rollers, rollWinner } from '../engine/reducer.js';
@@ -442,7 +442,7 @@ const shareNote = text => { $('shareNote').textContent = text; $('shareNote').hi
 $('share').onclick = async () => {
   const url = roomLink();
   try {
-    if (navigator.share) { await navigator.share({ title: 'Crossix', text: `Join my Crossix game: room ${O.view.room.code}`, url }); return; }
+    if (navigator.share) { await navigator.share({ title: 'Qwixx', text: `Join my Qwixx game: room ${O.view.room.code}`, url }); return; }
     await navigator.clipboard.writeText(url);
     shareNote('Link copied.');
   } catch (e) { if (e?.name !== 'AbortError') shareNote(`Copy this link: ${url}`); }

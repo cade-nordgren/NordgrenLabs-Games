@@ -1,6 +1,6 @@
-// Lowdown: precache the game, serve from the cache at once and refresh the copy in the background.
+// Skyjo: precache the game, serve from the cache at once and refresh the copy in the background.
 // Bump VERSION whenever FILES changes; old caches are deleted on activate.
-const VERSION = 'lowdown-v3';
+const VERSION = 'lowdown-v4';
 const FILES = [
   './', 'manifest.webmanifest',
   'ui/app.js', 'engine/rules.js', '../bomb/ui/net.js',

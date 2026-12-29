@@ -1,7 +1,7 @@
 {
   "id": "/crossix/",
-  "name": "Crossix",
-  "short_name": "Crossix",
+  "name": "Qwixx",
+  "short_name": "Qwixx",
   "description": "Cross off numbers in four coloured lanes, with your own dice or dice on screen.",
   "start_url": "/crossix/",
   "scope": "/crossix/",

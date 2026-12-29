@@ -1,4 +1,4 @@
-// Lowdown screens. The Worker holds the game (server/lowdown.js); this page draws the view it sends for this seat
+// Skyjo screens. The Worker holds the game (server/lowdown.js); this page draws the view it sends for this seat
 // (face-down values are null) and sends actions through Bomb's net.js, the only code that talks to the server.
 import { createNet, browserAuth, reasonText } from '../../bomb/ui/net.js';
 import { winners, SIZE, COLS, MIN } from '../engine/rules.js';
@@ -131,7 +131,7 @@ NL.account($('account'));
 NL.menu($('menu'));
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === d) d.close(); });
 
-// Keep the screen on while a game is in play: a sleeping phone stops polling (as in Crossix).
+// Keep the screen on while a game is in play: a sleeping phone stops polling (as in Qwixx).
 let wake = null;
 function keepAwake(on) {
   if (!on) { const w = wake; wake = null; w?.then(s => s?.release()).catch(() => {}); return; }
