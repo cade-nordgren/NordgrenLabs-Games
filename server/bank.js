@@ -1,6 +1,7 @@
 // Bank online rooms: rooms.js with this adapter (docs/plans/bank-online-contract.md). The rules are site/bank/engine.js;
-// here: who may act, the server's dice, and Skip for a phone that has gone quiet. Nothing in a Bank game is secret.
-import { newGame, roll, decide, boo, roller, validState, MAX_ONLINE, MAX_ROUNDS } from '../site/bank/engine.js';
+// here: who may act, the server's dice, and Skip for a phone that has gone quiet. The one secret is an answer the host
+// has hidden (viewFor in the engine), and only until everyone has answered that roll.
+import { newGame, roll, decide, boo, roller, viewFor, validState, MAX_ONLINE, MAX_ROUNDS } from '../site/bank/engine.js';
 import { isInt } from './rooms.js';
 import { CROSSIX, applyRollOff, okRollOff, d6 } from './crossix.js';
 
@@ -11,15 +12,23 @@ function parse(a) {
     case 'START': case 'LEAVE': case 'REMATCH': case 'roll': case 'firstRoll': case 'undo': case 'boo': return { type: a.type };
     case 'decide': return isInt(a.n, 1, 1e6) && typeof a.bank === 'boolean' ? { type: a.type, n: a.n, bank: a.bank } : null;
     case 'skip': return isInt(a.seat, 0, MAX_ONLINE - 1) ? { type: a.type, seat: a.seat } : null;
+    case 'hide': return [0, 3, 5].includes(a.last) ? { type: a.type, last: a.last } : null;
     default: return null;
   }
 }
 
 function apply(room, next, seat, a, cur) {
   const g = room.game;
+  // The host hides answers for the last 3 or 5 rounds (0: off), from the lobby on. It is the room's, so a rematch keeps it.
+  if (a.type === 'hide') {
+    if (seat !== 0) return 'not_host';
+    next.hide = a.last;
+    if (g && !g.rollOff) next.game = { ...g, hide: a.last };
+    return next;
+  }
   if (!g) return 'not_started';
   if (g.rollOff) {
-    const r = applyRollOff(room, next, seat, a, cur, (first, firstRolls, names) => newGame({ names, rounds: room.rounds, first, firstRolls }));
+    const r = applyRollOff(room, next, seat, a, cur, (first, firstRolls, names) => newGame({ names, rounds: room.rounds, first, firstRolls, hide: room.hide || 0 }));
     if (typeof r !== 'string') r.undo = []; // a new game never undoes into the last one
     return r;
   }
@@ -40,7 +49,7 @@ function apply(room, next, seat, a, cur) {
     case 'undo':
       if (seat !== 0) return 'not_host';
       if (!room.undo?.length || !validState(room.undo.at(-1))) return 'illegal';
-      return Object.assign(next, { game: room.undo.at(-1), undo: room.undo.slice(0, -1), endedAt: null, rematch: [] });
+      return Object.assign(next, { game: { ...room.undo.at(-1), hide: g.hide }, undo: room.undo.slice(0, -1), endedAt: null, rematch: [] });
     // Any player moves the game past a phone that has not polled for a minute: rolls for them, or continues for them.
     case 'boo': game = boo(g, seat); break; // once each after a seven, until the next roll
     case 'skip': {
@@ -64,13 +73,13 @@ export const BANK = {
   kind: 'bank', max: MAX_ONLINE,
   seat: () => ({}),
   settings: body => isInt(body.rounds, 1, MAX_ROUNDS) ? { rounds: body.rounds } : 'rounds',
-  roomView: room => ({ rounds: room.rounds, canUndo: !!room.game && !room.game.rollOff && !!room.undo?.length }),
+  roomView: room => ({ rounds: room.rounds, hide: room.hide || 0, canUndo: !!room.game && !room.game.rollOff && !!room.undo?.length }),
   seatView: () => ({}),
   parse,
-  anyVersion: new Set(['decide', 'firstRoll', 'boo']), // a player's own answer (or first-player die) does not depend on anyone else's
+  anyVersion: new Set(['decide', 'firstRoll', 'boo', 'hide']), // a player's own answer (or first-player die, or the host's setting) does not depend on anyone else's
   start: CROSSIX.start, // Start and every rematch begin with everyone rolling for who goes first, as in Crossix
   apply,
-  view: g => g,
+  view: viewFor,
   check(g) {
     if (g.rollOff ? !okRollOff(g.rollOff) : !validState(g)) throw new Error('bad bank state');
   },

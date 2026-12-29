@@ -1,7 +1,7 @@
 // Bank's online rules (site/bank/engine.js): node --test "tests/bank/*.test.js"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, roll, decide, boo, roller, validState } from '../../site/bank/engine.js';
+import { newGame, roll, decide, boo, roller, viewFor, hiding, validState } from '../../site/bank/engine.js';
 
 const start = (rounds = 2, first = 1) => newGame({ names: ['Ana', 'Ben', 'Cy'], rounds, first, firstRolls: [[1, 6, 2]] });
 const all = (g, bank = false) => g.decided.reduce((s, d, i) => d ? s : decide(s, i, bank), g);
@@ -113,6 +113,26 @@ test('stats count lucky and bad sevens, points lost, boos received and rolls', (
   assert.ok(validState(old), 'a game stored before stats existed is still a game');
   assert.deepEqual(roll(old, [1, 1]).stats.rolls, 1, 'and counts from its next roll');
   assert.equal(boo({ ...old, boos: [] }, 2).stats, undefined);
+});
+
+test('hidden answers: in the last rounds a bank made on this roll shows to nobody else until everyone has answered', () => {
+  const three = g => roll(roll(roll(g, [1, 2]), [1, 3]), [2, 3]); // 12 in the bank, everyone asked
+  let g = three(newGame({ names: ['A', 'B', 'C', 'D'], rounds: 4, first: 0, hide: 3 }));
+  assert.ok(validState(g) && !validState({ ...g, hide: 2 }), 'off, 3 or 5');
+  g = decide(g, 1, true);
+  assert.ok(!hiding(g), 'round 1 of 4 is not one of the last 3');
+  assert.equal(viewFor(g, 0), g, 'so the bank shows');
+  g.round = 2; // the first hidden round
+  const seen = viewFor(g, 0);
+  assert.deepEqual([seen.banked, seen.scores, seen.decided, roller(seen)], [[null, null, null, null], [0, 0, 0, 0], [false, true, false, false], 3]);
+  assert.deepEqual(viewFor(g, 1), g, 'the one who banked sees their own bank');
+  assert.deepEqual(g.scores, [0, 12, 0, 0], 'and the game itself is unchanged');
+  g = roll(all(g), [2, 2]); // revealed, then the next roll doubles the bank: B's earlier bank still shows
+  g = decide(g, 2, true);
+  assert.deepEqual([viewFor(g, 0).banked, viewFor(g, 0).scores], [[null, 12, null, null], [0, 12, 0, 0]], 'only this roll\'s banks are hidden');
+  g = all(g);
+  assert.deepEqual([g.phase, viewFor(g, 0)], ['roll', g], 'the last answer shows them all');
+  assert.ok(!hiding({ ...g, phase: 'decide', hide: 0 }) && hiding({ ...g, phase: 'decide', rounds: 2, round: 1, hide: 5 }), 'off is off; fewer rounds than 5 hides them all');
 });
 
 test('validState refuses a state that is not a game', () => {

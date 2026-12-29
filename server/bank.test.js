@@ -81,7 +81,7 @@ test('create, join, start: rounds are the room\'s; 12 seats at most; Bank rooms 
   assert.deepEqual((await create(P[0], 100)).body, { error: 'invalid', reason: 'rounds' });
   const c = ok(await create(P[0], 15, ' Ana '));
   assert.deepEqual(c.body.view, {
-    room: { id: c.body.id, code: c.body.view.room.code, phase: 'lobby', host: 0, rounds: 15, canUndo: false, rematch: [], startedAt: null, endedAt: null,
+    room: { id: c.body.id, code: c.body.view.room.code, phase: 'lobby', host: 0, rounds: 15, hide: 0, canUndo: false, rematch: [], startedAt: null, endedAt: null,
       seats: [{ name: 'Ana', connected: true }] },
     game: null, you: 0,
   });
@@ -162,6 +162,35 @@ test('a game: only the roller rolls, two rolls ask nothing, then everyone answer
   assert.deepEqual(r.body.view.game.rollOff.cur, [null, null, null], 'a rematch rolls for first again');
   assert.equal(r.body.view.room.canUndo, false, 'and nothing of the last game can be undone');
   assert.equal((await act(P[0], id, { type: 'undo' }, r.body.version)).body.reason, 'not_started');
+});
+
+test('hide: the host hides answers for the last rounds; a bank shows to its own seat only until everyone has answered', async () => {
+  const c = ok(await create(P[0], 1));
+  const id = c.body.id;
+  for (let i = 1; i < 3; i++) ok(await join(P[i], c.body.view.room.code, `P${i}`));
+  assert.equal((await act(P[1], id, { type: 'hide', last: 3 })).body.reason, 'not_host');
+  assert.deepEqual((await act(P[0], id, { type: 'hide', last: 4 })).body, { error: 'invalid', reason: 'action' });
+  assert.equal(ok(await act(P[0], id, { type: 'hide', last: 5 }, 0)).body.view.room.hide, 5, 'set in the lobby, at any version');
+  let r = ok(await act(P[0], id, { type: 'START' }));
+  while (r.body.view.game.rollOff) r = ok(await act(P[r.body.view.game.rollOff.cur.findIndex((d, k) => d === null
+    && (r.body.view.game.rollOff.rounds.at(-1)?.[k] ?? 1) !== null
+    && (!r.body.view.game.rollOff.rounds.length || r.body.view.game.rollOff.rounds.at(-1)[k] === Math.max(...r.body.view.game.rollOff.rounds.at(-1).filter(x => x !== null))))], id, { type: 'firstRoll' }));
+  assert.equal(r.body.view.game.hide, 5, 'the game starts with the room\'s setting');
+  r = ok(await act(P[0], id, { type: 'hide', last: 3 }));
+  assert.deepEqual([r.body.view.room.hide, r.body.view.game.hide], [3, 3], 'and the host can change it during the game');
+  for (let k = 0; k < 3; k++) r = ok(await act(P[roller(r.body.view.game)], id, { type: 'roll' }, r.body.version));
+  const { pot, n } = r.body.view.game;
+  r = ok(await act(P[1], id, { type: 'decide', n, bank: true }));
+  assert.deepEqual([r.body.view.game.banked[1], r.body.view.game.scores[1]], [pot, pot], 'my own bank shows to me');
+  const others = (await poll(P[0], id)).body.view.game;
+  assert.deepEqual([others.banked, others.scores, others.decided], [[null, null, null], [0, 0, 0], [false, true, false]], 'and to nobody else');
+  r = ok(await act(P[0], id, { type: 'decide', n, bank: false }));
+  assert.equal(r.body.view.game.banked[1], null, 'still hidden with one answer to come');
+  r = ok(await act(P[0], id, { type: 'undo' }, r.body.version));
+  assert.deepEqual([r.body.view.game.decided, r.body.view.game.hide], [[false, true, false], 3], 'an undo keeps the setting');
+  ok(await act(P[0], id, { type: 'decide', n, bank: false }));
+  r = ok(await act(P[2], id, { type: 'decide', n, bank: false }));
+  assert.deepEqual([r.body.view.game.phase, r.body.view.game.banked, r.body.view.game.scores], ['roll', [null, pot, null], [0, pot, 0]], 'the last answer shows them all');
 });
 
 test('skip in the roll phase rolls for an away roller only; a stored game that is not a game is refused', async () => {

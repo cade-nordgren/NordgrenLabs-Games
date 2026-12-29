@@ -377,7 +377,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
         <li>From the fourth roll on, a seven ends the round and empties the bank. Doubles double it.</li>
         <li>Between rolls, anyone can bank: the bank is added to their score and they sit out until the next round.</li>
         <li>Highest score after the last round wins.</li>
-        <li>Online, everyone plays on their own phone. The roller taps Roll and everyone sees the dice. The first two rolls of a round go straight on; from the third roll, everyone still in taps Continue or holds Bank before the next player can roll. The last player in just rolls on, or holds Bank. The host can undo an answer, but never a roll. After a seven, everyone can tap Boo once before the next roll.</li>
+        <li>Online, everyone plays on their own phone. The roller taps Roll and everyone sees the dice. The first two rolls of a round go straight on; from the third roll, everyone still in taps Continue or holds Bank before the next player can roll. The last player in just rolls on, or holds Bank. The host can undo an answer, but never a roll. In Settings the host can hide answers for the last 3 or 5 rounds: until everyone has answered a roll, the others see only Decided, and then all the answers show together. After a seven, everyone can tap Boo once before the next roll.</li>
         <li>The final scores count each player’s lucky sevens (on a safe roll), bad sevens (the ones that ended a round), points lost to a seven and, online, boos.</li>
       </ul>
     </details>
@@ -500,6 +500,15 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
       <button value="potential">If banked now</button>
       <button value="order">Roll order</button>
     </div>
+    <div id="hideBox" hidden>
+      <h3 id="hideTitle">Hide answers</h3>
+      <div class="segmented" id="hideSeg" role="group" aria-labelledby="hideTitle">
+        <button value="0">Off</button>
+        <button value="3">Last 3 rounds</button>
+        <button value="5">Last 5 rounds</button>
+      </div>
+      <p class="note">For everyone in the room. Until all have answered a roll, the others see only Decided.</p>
+    </div>
     <div class="account" id="account" hidden><h3>Account</h3></div>
     <button class="btn" id="settingsDone">Done</button>
   </div>
@@ -510,7 +519,7 @@ body.live #phase { background: color-mix(in srgb, var(--danger) 16%, transparent
 <script src="../config.js"></script>
 <script src="../platform.js"></script>
 <script type="module">
-import { applyRoll, roller, tally, newStats, okStats, MAX_ONLINE } from './engine.js'; // the scoring rule and whose roll it is, shared with the server
+import { applyRoll, roller, tally, newStats, okStats, hiding, MAX_ONLINE } from './engine.js'; // the scoring rule and whose roll it is, shared with the server
 import { createNet, browserAuth, reasonText } from '../bomb/ui/net.js'; // Bomb's long-poll client, pointed at Bank's rooms
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -877,7 +886,7 @@ function renderLobby() {
   const v = O.view, r = v.room, host = v.you === r.host, n = r.seats.length;
   $('roomCode').textContent = r.code;
   $('roomCode').setAttribute('aria-label', `Room code ${[...r.code].join(' ')}`);
-  $('lobbyNote').textContent = `${r.rounds} ${r.rounds === 1 ? 'round' : 'rounds'}. Friends open Bank, choose Online, then Join. Or send them the link.`;
+  $('lobbyNote').textContent = `${r.rounds} ${r.rounds === 1 ? 'round' : 'rounds'}.${r.hide ? ` Answers are hidden in the last ${r.hide}.` : ''} Friends open Bank, choose Online, then Join. Or send them the link.`;
   $('seatCount').textContent = `${n} of ${MAX_ONLINE} seated`;
   $('lobbySeats').replaceChildren(...r.seats.map((s, i) => {
     const li = el('li'), name = el('strong', '', s.name);
@@ -1122,6 +1131,7 @@ const showPlay = NL.segmented($('playSeg'), v => { S.play = v; O.error = ''; ren
 const showMode = NL.segmented($('modeSeg'), v => { S.mode = v; render(); });
 const showOffMode = NL.segmented($('offSeg'), v => { S.mode = v; render(); });
 const showSort = NL.segmented($('sortSeg'), v => { S.sort = v; render(); });
+const showHide = NL.segmented($('hideSeg'), v => onlineSend({ type: 'hide', last: +v })); // the host's, online: the server keeps it
 const showTheme = NL.segmented($('themeSeg'), v => { NL.theme.set(v); showTheme(v); });
 NL.menu($('menu'));
 
@@ -1234,7 +1244,7 @@ function renderGame() {
     li.replaceChildren(el('span', 'rank', max > 0 ? 1 + g.scores.filter(x => x > s).length : ''), who, pts);
     if (g.banked[i] !== null) li.append(el('span', 'took', `+${g.banked[i]}`));
     else if (fin || g.ended) li.append(el('span'));
-    else if (on) li.append(el('span', g.phase === 'decide' && g.decided[i] ? 'stat on' : 'stat', g.phase !== 'decide' ? '' : g.decided[i] ? 'Continuing' : 'Deciding')); // online each phone answers for itself, in the dock
+    else if (on) li.append(el('span', g.phase === 'decide' && g.decided[i] ? 'stat on' : 'stat', g.phase !== 'decide' ? '' : !g.decided[i] ? 'Deciding' : hiding(g) && i !== O.view.you ? 'Decided' : 'Continuing')); // online each phone answers for itself, in the dock
     else {
       const b = el('button', 'bank', 'Bank');
       b.setAttribute('aria-label', `Bank ${g.pot} for ${S.names[i]}`);
@@ -1285,6 +1295,8 @@ function render() {
   $('undo').disabled = on ? !O.view.room.canUndo || busy || rolling : !canUndo();
   $('conn').hidden = !(on && O.net === 'offline');
   showSort(S.sort);
+  $('hideBox').hidden = !(on && O.view.you === O.view.room.host);
+  if (on) showHide(String(O.view.room.hide));
   if (!playing) document.body.classList.remove('live');
   lobby ? renderLobby() : playing ? renderGame() : off ? renderOff() : renderSetup();
 }
