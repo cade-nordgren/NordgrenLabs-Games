@@ -119,19 +119,20 @@ details li + li { margin-top: 6px; }
 
 /* Game: the four-player layout from the design canvas. Player tiles, the mountain, then one card for the turn. */
 #game { display: grid; gap: 12px; align-content: start; }
-#game > h1 { margin: 2px 0 0; font-size: 32px; min-height: 48px; display: flex; align-items: center; }
-#strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-body.local #strip { margin-right: 58px; } /* clear of the Undo circle under the menu */
-.pl { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 7px; border-radius: 14px; font-size: 13px; }
+/* The title gives its row to the players: two rows of tiles beside the menu and Undo circles, so four fit. */
+#game > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 48px); gap: 10px 8px; margin-right: 50px; }
+#strip:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr); } /* two players: one above the other */
+.pl { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px 0 8px; border-radius: 14px; font-size: 15px; }
 .pl.on { box-shadow: 0 0 0 3px var(--pc); font-weight: 700; }
-.pl .av { width: 30px; height: 30px; border-radius: 50%; background: var(--pc); color: var(--pf); display: grid; place-items: center; font: 800 15px var(--num); }
-.pl .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl .pips { display: flex; gap: 3px; }
+.pl .av { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--pc); color: var(--pf); display: grid; place-items: center; font: 800 14px var(--num); }
+.pl .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl .pips { flex: none; display: flex; gap: 3px; }
 .pl .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--pc); }
 .pl .pips i.w { background: var(--pc); }
 .pl.away .nm { color: var(--ink2); }
 
-#board { --c: clamp(16px, calc((100dvh - 610px) / 14), 26px); display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; align-items: end; padding: 14px 8px 10px; border-radius: 22px; }
+#board { --c: clamp(14px, calc((100dvh - max(10px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)) - 512px) / 13), 26px); display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; align-items: end; padding: 14px 8px 10px; border-radius: 22px; }
 .col { display: grid; gap: 3px; }
 .cell { height: var(--c); border-radius: 6px; background: var(--fill); display: grid; place-items: center; position: relative; }
 .cell b { font: 800 11px var(--num); color: var(--ink2); }
@@ -145,7 +146,7 @@ body.local #strip { margin-right: 58px; } /* clear of the Undo circle under the 
 .lab { text-align: center; font: 800 14px var(--num); padding-top: 2px; }
 .lab.hot { color: var(--danger); }
 
-#turnCard { padding: 16px; border-radius: 22px; display: grid; gap: 14px; }
+#turnCard { padding: 14px 16px 16px; border-radius: 22px; display: grid; gap: 10px; }
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .head > div { display: grid; gap: 2px; min-width: 0; }
 #status { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
@@ -159,9 +160,13 @@ body.local #strip { margin-right: 58px; } /* clear of the Undo circle under the 
 #climbers em { font-style: normal; margin-left: 4px; }
 #dice { display: flex; justify-content: center; gap: 18px; transition: opacity .3s; }
 #dice.dim { opacity: .45; }
-#opts { display: grid; gap: 8px; }
+#opts { display: grid; gap: 6px; }
+/* More than three climbs (one climber left, six new columns): two to a row, showing only the pair that climbs. */
+#opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#opts.two button { justify-content: center; }
+#opts.two .pr.x, #opts.two .lb { display: none; }
 #opts:empty { display: none; }
-#opts button { min-height: 52px; border-radius: 14px; background: var(--fill); display: flex; align-items: center; gap: 8px; padding: 8px 12px; text-align: left; }
+#opts button { min-height: 46px; border-radius: 14px; background: var(--fill); display: flex; align-items: center; gap: 8px; padding: 6px 12px; text-align: left; }
 #opts .pr { padding: 5px 9px; border-radius: 10px; background: var(--pc); color: var(--pf); font: 600 14px var(--num); white-space: nowrap; }
 #opts .pr b { font-size: 16px; }
 #opts .pr.x { background: none; color: var(--ink2); opacity: .7; text-decoration: line-through; }
@@ -177,8 +182,18 @@ body.local #strip { margin-right: 58px; } /* clear of the Undo circle under the 
 @media (orientation: landscape) and (max-height: 540px) {
   .app { max-width: 960px; }
   #game { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  #game > h1, #strip { grid-column: 1 / -1; }
-  #board { --c: clamp(14px, calc((100dvh - 200px) / 14), 22px); }
+  /* One row of players; the turn card keeps clear of the Undo circle instead. */
+  #strip, #strip:has(> :nth-child(2):last-child) { grid-column: 1 / -1; grid-template: 48px / none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  body.local #turnCard { margin-right: 50px; }
+  #board { --c: clamp(12px, calc((100dvh - max(10px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)) - 172px) / 13), 22px); }
+}
+/* Short phones in portrait: smaller dice and climbs, so a turn still fits. */
+@media (orientation: portrait) and (max-height: 700px) {
+  #strip { grid-template-rows: repeat(2, 44px); }
+  #board { --c: clamp(11px, calc((100dvh - max(10px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)) - 484px) / 13), 26px); }
+  #dice .slot { --h: 21px; }
+  #opts button { min-height: 42px; }
+  #turnCard { gap: 8px; }
 }
 </style>
 </head>
@@ -878,7 +893,7 @@ function renderGame() {
   $('risk').textContent = `Bust risk ${risk}%`;
   $('risk').classList.toggle('high', risk >= 40);
 
-  $('climbers').hidden = over;
+  $('climbers').hidden = over || (!rolling && g.phase === 'choose');
   $('climbers').style.cssText = pc(g.turn);
   $('climbers').replaceChildren(...[0, 1, 2].map(k => el('span', k < out ? 'u' : '')), el('em', '', out === 3 ? 'All 3 climbers out' : `${out} of 3 climbers out`));
 
@@ -888,6 +903,7 @@ function renderGame() {
 
   // The climbs: each shows how the dice pair up; a pair that can't climb is struck through.
   const opts = !rolling && g.phase === 'choose' ? options(g, g.dice) : [];
+  $('opts').classList.toggle('two', opts.length > 3);
   $('opts').replaceChildren(...opts.map(o => {
     const b = el('button'), [x, y] = o.cols;
     b.style.cssText = pc(g.turn);
