@@ -94,6 +94,7 @@ details li + li { margin-top: 6px; }
 #offList li.now .name { color: var(--accent); }
 #offList .name { flex: 1; min-width: 0; }
 #offList b { font: 700 21px var(--num); }
+#offList .slot { --h: 18px; }
 #offList .btn { min-height: 36px; font-size: 14px; }
 #offDie { display: flex; justify-content: center; padding: 18px 0 14px; }
 #offDie .slot { --h: 32px; }
@@ -737,28 +738,34 @@ function rollHere() {
   render();
 }
 
-// ---- Who goes first on this phone: one die each, rolled on screen. Ties for the highest roll again.
-const offNext = () => S.off.cand.find(c => S.off.v[c] === null);
-function offRoll(i, v) {
+// ---- Who goes first on this phone: a die for each player in their row, all rolled with one tap (owner, 2026-12-29).
+// Only those tied for the highest roll again.
+const offDice = [];
+const offDie = i => offDice[i] ??= mountDie(el('div', 'slot'));
+const offShown = (o, i) => o.v[i] ?? o.rounds?.findLast(r => r[i] != null)?.[i] ?? null; // this round's die, else the last
+function offRolled(who, vals) {
   const o = S.off;
-  o.v[i] = v;
+  who.forEach((c, k) => { o.v[c] = vals[k]; });
+  o.rounds = [...(o.rounds || []), o.v.slice()];
+  o.cand = leaders(o.cand, o.v);
   o.tied = null;
-  if (offNext() === undefined) {
-    o.rounds = [...(o.rounds || []), o.v.slice()];
-    o.cand = leaders(o.cand, o.v);
-    if (o.cand.length > 1) { o.tied = o.v[o.cand[0]]; o.cand.forEach(c => o.v[c] = null); }
-  }
+  if (o.cand.length > 1) { o.tied = o.v[o.cand[0]]; o.cand.forEach(c => o.v[c] = null); }
   render();
 }
 let offSpin = 0;
 $('offRoll').onclick = () => {
   if (inRoom()) return onlineSend({ type: 'firstRoll' });
-  const o = S.off, i = offNext();
-  if (rolling || i === undefined) return;
-  const v = d6();
+  const o = S.off, who = o.cand.filter(c => o.v[c] === null); // a save from before this keeps the dice already rolled
+  if (rolling || o.cand.length < 2 || !who.length) return;
+  const vals = who.map(() => d6());
   rolling = !still();
   render();
-  showDie(offDieEl, v, 2).then(() => { rolling = false; if (S.off === o) offRoll(i, v); });
+  Promise.all(who.map((c, k) => {
+    const d = offDie(c);
+    d.parentNode.classList.add('on');
+    d.dataset.v = vals[k];
+    return showDie(d, vals[k], 2, k);
+  })).then(() => { rolling = false; if (S.off === o) offRolled(who, vals); });
 };
 $('offGo').onclick = () => { if (inRoom()) { O.off = null; return render(); } begin(S.off.cand[0]); };
 $('offBack').onclick = () => { S.off = null; render(); };
@@ -766,14 +773,22 @@ $('offBack').onclick = () => { S.off = null; render(); };
 function renderOff() {
   if (inRoom()) return renderOnlineOff();
   $('offBack').hidden = false;
-  const o = S.off, now = offNext(), win = o.cand.length === 1 ? o.cand[0] : null;
+  $('offDie').hidden = true;
+  const o = S.off, win = o.cand.length === 1 ? o.cand[0] : null;
   $('offList').replaceChildren(...S.names.map((n, i) => {
-    const li = el('li', i === (win ?? now) ? 'now' : o.cand.includes(i) ? '' : 'out');
-    li.append(el('span', 'name', n), el('b', '', o.v[i] ?? '–'));
+    const li = el('li', i === win ? 'now' : o.cand.includes(i) ? '' : 'out'), d = offDie(i), slot = d.parentNode, v = offShown(o, i);
+    if (!rolling) { // the faces follow the state, except while a roll spins
+      slot.classList.toggle('on', v !== null);
+      if (v !== null && d.dataset.v !== String(v)) { d.dataset.v = v; showDie(d, v, 0); }
+    }
+    slot.setAttribute('role', 'img');
+    slot.setAttribute('aria-label', rolling && o.v[i] === null && o.cand.includes(i) ? 'Rolling' : v === null ? 'Not rolled yet' : `Rolled ${v}`);
+    li.append(el('span', 'name', n), slot);
     return li;
   }));
-  $('offMsg').textContent = win !== null ? `${S.names[win]} goes first.`
-    : `${o.tied ? `Tied on ${o.tied}, so ${listOf(o.cand.map(i => S.names[i]))} roll again. ` : ''}${S.names[now]}, roll the die.`;
+  $('offMsg').textContent = win !== null ? `${S.names[win]} goes first.` : rolling ? '\u00a0'
+    : o.tied ? `Tied on ${o.tied}, so ${listOf(o.cand.map(i => S.names[i]))} roll again.` : 'One tap rolls a die for everyone.';
+  $('offRoll').textContent = o.tied ? 'Roll again' : 'Roll';
   $('offRoll').hidden = win !== null;
   $('offRoll').disabled = rolling;
   $('offGo').hidden = win === null;
@@ -793,6 +808,8 @@ function renderOnlineOff() {
   }
   const spinning = Date.now() < offSpin, fin = done && !spinning;
   $('offBack').hidden = true;
+  $('offDie').hidden = false;
+  $('offRoll').textContent = 'Roll';
   $('offList').replaceChildren(...o.names.map((n, i) => {
     const li = el('li', (fin ? o.win === i : i === you && who.includes(i)) ? 'now' : done || who.includes(i) ? '' : 'out');
     li.append(el('span', 'name', n));
