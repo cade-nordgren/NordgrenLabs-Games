@@ -1,0 +1,16 @@
+{
+  "id": "/lowdown/",
+  "name": "Lowdown",
+  "short_name": "Lowdown",
+  "description": "Keep your total low: twelve hidden cards each, for 2 to 8 players on their own phones.",
+  "start_url": "/lowdown/",
+  "scope": "/lowdown/",
+  "display": "standalone",
+  "theme_color": "#f2f2f7",
+  "background_color": "#f2f2f7",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
