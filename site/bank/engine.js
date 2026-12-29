@@ -45,8 +45,8 @@ export const MAX_ONLINE = 12;
 export const MAX_ROUNDS = 99;
 
 // first: who won the roll for first player; firstRolls: that roll's rounds, kept only to show them.
-export const newGame = ({ names, rounds, first = 0, firstRolls = [] }) => ({
-  v: 1, names, rounds, first, firstRolls, round: 1, pot: 0, rolls: 0, n: 0, turn: first, phase: 'roll', dice: null,
+export const newGame = ({ names, rounds, first = 0, firstRolls = [], hide = 0 }) => ({
+  v: 1, names, rounds, first, firstRolls, hide, round: 1, pot: 0, rolls: 0, n: 0, turn: first, phase: 'roll', dice: null,
   bust: false, msg: '', scores: names.map(() => 0), banked: names.map(() => null), decided: names.map(() => false),
   stats: newStats(names.length),
 });
@@ -100,6 +100,18 @@ export function decide(g, seat, bank) {
   return g;
 }
 
+// ---- Hidden answers (owner, 2026-12-25): the host can hide Continue and Bank in the last g.hide rounds (3 or 5; 0 is
+// off). While a roll's answers are coming in, every other seat looks still in, with the bank not yet added to its
+// score; when the last answer lands the phase leaves 'decide' and the table shows them together. A bank made on this
+// roll is the only one equal to the pot, which grows with every roll.
+export const hiding = g => !!g.hide && g.phase === 'decide' && g.round > g.rounds - g.hide;
+export function viewFor(g, you) {
+  if (!hiding(g)) return g;
+  g = structuredClone(g);
+  g.banked.forEach((b, i) => { if (i !== you && b === g.pot) { g.scores[i] -= b; g.banked[i] = null; } });
+  return g;
+}
+
 // A stored game is outside data: check its shape before playing it.
 // After a seven, each player may boo once, until the next roll (owner, 2026-12-21). boos lists the seats, first to last.
 export function boo(g, seat) {
@@ -122,5 +134,6 @@ export function validState(g) {
     && typeof g.msg === 'string' && typeof g.bust === 'boolean'
     && (g.boos === undefined || (Array.isArray(g.boos) && g.boos.length <= n && g.boos.every(k => int(k, 0, n - 1)))) // absent in games begun before boos
     && (g.stats === undefined || okStats(g.stats, n)) // absent in games begun before stats
+    && (g.hide === undefined || [0, 3, 5].includes(g.hide)) // absent in games begun before hidden answers
     && each(g.scores, s => int(s, 0)) && each(g.banked, x => x === null || int(x, 0)) && each(g.decided, d => typeof d === 'boolean');
 }
