@@ -2,6 +2,8 @@
 
 How games in this repo are built, so the next one matches Bank.
 
+Starting a new card or dice game? Read `docs/NEW-GAME-HARNESS.md` first: the short map of what to copy and reuse.
+
 ## What this is
 
 A small static site of original tabletop helpers (scorekeepers, dice) from NordgrenLabs. Plain HTML, CSS and JavaScript: no build step, no npm, no framework, no TypeScript, no Tailwind. Any static host can serve it, any file opens in a browser as is, and there is nothing to upgrade or break. Keep it that way; if a game ever needs a server, that is a separate backend (see the decisions log), not a build step here.
