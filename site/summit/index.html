@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Can't Stop · NordgrenLabs Games</title>
+<title>Summit · NordgrenLabs Games</title>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -101,7 +101,7 @@ details li + li { margin-top: 6px; }
 #off .btn { margin-top: 10px; }
 #off .btn:not(.primary) { width: 100%; }
 
-/* Dice: Qwixx's cubes (ui/dice.js). Settled, only the front face shows, so there is no outline round a die. */
+/* Dice: Crossix's cubes (ui/dice.js). Settled, only the front face shows, so there is no outline round a die. */
 .slot { --h: 26px; width: calc(var(--h) * 2); height: calc(var(--h) * 2); position: relative; flex: none; border-radius: 24%; background: var(--fill); }
 .slot.on { background: none; }
 .slot:not(.on) .die { display: none; }
@@ -200,7 +200,7 @@ details li + li { margin-top: 6px; }
 </head>
 <body>
 <div class="app">
-  <nav class="menu" id="menu" aria-label="Can't Stop">
+  <nav class="menu" id="menu" aria-label="Summit">
     <button class="menu-trigger glass" aria-controls="menuItems">
       <svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       <svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -229,7 +229,7 @@ details li + li { margin-top: 6px; }
   </nav>
 
   <main id="setup">
-    <h1>Can't Stop</h1>
+    <h1>Summit</h1>
     <p class="lede">Climb, push your luck, claim three summits.</p>
 
     <section class="glass group">
@@ -298,7 +298,7 @@ details li + li { margin-top: 6px; }
     <section class="glass group center" aria-labelledby="codeTitle">
       <p class="cap" id="codeTitle">Room code</p>
       <div class="code" id="roomCode"></div>
-      <p class="note" style="margin: 0 0 12px">Friends open Can't Stop, choose Online, then Join. Or send them the link.</p>
+      <p class="note" style="margin: 0 0 12px">Friends open Summit, choose Online, then Join. Or send them the link.</p>
       <div class="pair">
         <button class="btn ink" id="share">Share link</button>
         <button class="btn" id="copy">Copy code</button>
@@ -329,7 +329,7 @@ details li + li { margin-top: 6px; }
   </main>
 
   <main id="game" hidden>
-    <h1>Can't Stop</h1>
+    <h1>Summit</h1>
     <div id="strip"></div>
     <div class="glass" id="board" role="img"></div>
     <section class="glass" id="turnCard">
@@ -406,8 +406,8 @@ details li + li { margin-top: 6px; }
 <script src="../platform.js"></script>
 <script type="module">
 import { H, MAX_ONLINE, options, bustRisk, newGame, roll, choose, stop, summits, climbersOut, validState } from './engine.js'; // the rules, shared with the server
-import { createNet, browserAuth, reasonText } from '../bomb/ui/net.js'; // Bomb's long-poll client, pointed at Can't Stop's rooms
-import { mountDie, showDie } from '../crossix/ui/dice.js'; // Qwixx's dice
+import { createNet, browserAuth, reasonText } from '../bomb/ui/net.js'; // Bomb's long-poll client, pointed at Summit's rooms
+import { mountDie, showDie } from '../crossix/ui/dice.js'; // Crossix's dice
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -707,7 +707,7 @@ const shareNote = text => { $('shareNote').textContent = text; $('shareNote').hi
 $('share').onclick = async () => {
   const code = O.view.room.code, url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?room=${code}`;
   try {
-    if (navigator.share) { await navigator.share({ title: "Can't Stop", text: `Join my Can't Stop game: room ${code}`, url }); return; }
+    if (navigator.share) { await navigator.share({ title: 'Summit', text: `Join my Summit game: room ${code}`, url }); return; }
     await navigator.clipboard.writeText(url);
     shareNote('Link copied.');
   } catch (e) { if (e?.name !== 'AbortError') shareNote(`Copy this link: ${url}`); }
@@ -716,7 +716,7 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(O.view.room.code); shareNote('Code copied.'); } catch { shareNote(`The code is ${O.view.room.code}.`); }
 };
 
-// ---- Dice: four of Qwixx's cubes in the turn card, one for the roll for first.
+// ---- Dice: four of Crossix's cubes in the turn card, one for the roll for first.
 const SLOTS = [0, 1, 2, 3].map(() => el('div', 'slot'));
 $('dice').append(...SLOTS);
 const DICE = SLOTS.map(mountDie);
