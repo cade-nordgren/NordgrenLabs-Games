@@ -823,9 +823,10 @@ function renderGame() {
   const pc = k => `--pc:var(--p${k});--pf:var(--f${k})`;
   document.body.classList.toggle('local', !on);
 
-  // A new roll spins the dice on every phone (this phone's own roll already spun in rollHere).
+  // A new roll spins the dice on every phone (this phone's own roll already spun in rollHere). While that spin
+  // runs the table still holds the previous roll (a bust's dice), which must not spin again.
   const dice = tableDice(g), rollNo = dice ? g.n : null;
-  if (dice && rollNo !== shownRoll) {
+  if (dice && rollNo !== shownRoll && !rolling) {
     const fresh = shownRoll !== null && !still();
     shownRoll = rollNo;
     if (fresh) { rolling = true; spinDice(dice, true).then(() => { rolling = false; render(); }); }
