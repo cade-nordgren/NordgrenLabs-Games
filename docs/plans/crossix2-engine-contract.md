@@ -1,8 +1,9 @@
 # Crossix II: engine and online contract
 
-Crossix II is Crossix with a choice of board. Classic plays exactly as Crossix (`site/crossix/engine`): the same
-actions, phases, physical and digital modes, roll for who goes first, and the same dice for the same seed. The other
-boards are data in `site/crossix2/engine/boards.js`; their rules start from the owner's prototype
+Crossix II is Crossix with a choice of board. It plays as Crossix (`site/crossix/engine`): the same actions, phases,
+physical and digital modes, roll for who goes first, and the same dice for the same seed. Crossix's own sheet (Classic)
+is not on the list: Crossix covers it (the owner's ruling, 2026-12-30). The boards are data in
+`site/crossix2/engine/boards.js`; their rules start from the owner's prototype
 (`C:\Users\cades\Projects\artifacts\crossix-boards\index.html` and `RULINGS.md`), with the numbers of Bonus squares, Fifth
 lane and Risky lane retuned by overnight simulations (game length and blowouts near Classic's). This file is what a
 page is built against.
@@ -26,7 +27,8 @@ below is a data change: no engine change is needed.
 
 ```js
 {
-  id: 'classic', name: 'Classic', blurb: 'The original sheet.',
+  id: 'risky', name: 'Risky lane', blurb: 'Blue scores only if you reach six crosses.',
+  shuffle: false,       // true: every game shuffles the lanes (see Shuffled boards below)
   marksBeforeLast: 5,   // crosses a lane needs before its lock may be taken
   maxPenalties: 4,      // the game ends when a player has this many
   penalty: 5,           // points off for each
@@ -41,7 +43,8 @@ below is a data change: no engine change is needed.
   },
   lanes: [{
     id: 'red', name: 'Red',  // id doubles as the colour key (red, yellow, green, blue, purple)
-    nums: [2, ..., 12],      // 2 to 11 numbers, each 2 to 12, each once, in sheet order left to right
+    nums: [2, ..., 12],      // 2 to 11 cells in sheet order left to right; a cell is a number 2 to 12, or an array of
+                             //   them (a shared box, crossed by any one of its numbers, once); each number once a lane
     die: true,               // has a colour die (false: the white sum only)
     lock: true,              // the last cell is the lock (crossing it closes the lane for everyone)
     anyOrder: false,         // cells crossed in any order, nothing skipped (never with a lock)
@@ -53,35 +56,48 @@ below is a data change: no engine change is needed.
 ```
 
 `checkBoard` rules: 1 to 6 lanes (`MAX_LANES`); the numbers above as integers in range; `target` 'next' or 'any'; the
-three bonus flags boolean; when any lane can lock, at least `locksToEnd` lanes can; per lane 2 to 11 unique numbers 2
-to 12, no lock on an any-order lane, stars on real cells and never the lock, `risky` with integer `min` 1 to 12 and
+three bonus flags boolean; `shuffle` boolean if given; when any lane can lock, at least `locksToEnd` lanes can; per
+lane 2 to 11 cells, each a number 2 to 12 or an array of two or more, no number twice in a lane, no lock on an any-order lane, stars on real cells and never the lock, `risky` with integer `min` 1 to 12 and
 numeric `mult` and `fail`; `sets` null or `{ points }` (1 to 100), and only when every lane with a die holds the same
-numbers.
+numbers, one number a cell (`setsOf` and `setsView` read cells as numbers).
 
-The boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
+The boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null). "Crossix's lanes" is red and yellow 2 to 12,
+green and blue 12 to 2:
 
-| id | name | what differs from Classic |
+| id | name | what differs from Crossix |
 |---|---|---|
-| `classic` | Classic | nothing: red and yellow 2 to 12, green and blue 12 to 2 |
-| `scrambled` | Scrambled | numbers in a fixed mixed order per lane, from the overnight sweep; the last cell is always the lock, whatever its number. Red 12 10 3 9 7 6 2 5 8 4 11 (locks on 11); yellow 4 7 12 6 10 5 9 3 8 11 2; green 4 6 7 12 8 3 9 5 10 11 2; blue 9 3 5 4 10 7 2 6 8 11 12 |
-| `switchback` | Switchback | mixed orders that jump between low and high, rare numbers first, 6 7 8 near the end. Red 2 11 3 4 10 9 5 6 8 7 12; yellow 2 9 3 4 10 11 5 6 8 7 12; green 11 12 5 10 4 9 8 3 6 7 2; blue 12 11 3 10 4 9 5 8 6 7 2 |
+| `scrambled` | Scrambled | `shuffle: true`: every game shuffles each lane into a random order of 2 to 12 (owner's ruling: completely random, so any number can be the lock); the last cell is always the lock, whatever its number. Its listed lanes are Crossix's lanes, only for their shape |
+| `switchback` | Switchback | red and yellow 2 11 3 10 4 9 5 8 6 7 12; green and blue 12 3 11 4 10 5 9 6 8 7 2 (owner's ruling for red and yellow; green and blue are its mirror, as the owner's typed list repeated 4 and 5) |
 | `bonus` | Bonus squares | stars on cells 2 and 3 (the 3rd and 4th) of every lane; `marksBeforeLast: 6`; `bonus` as the defaults above |
-| `fifth` | Fifth lane | a fifth lane `purple`, nums 2 3 6 7 9 11 12, `die: false, lock: false, anyOrder: true` |
+| `fifth` | Fifth lane | a fifth lane `purple`, nums 2 to 12, `die: false, lock: false, anyOrder: true` |
 | `risky` | Risky lane | blue `risky: { min: 6, mult: 1, fail: 0 }`: its usual points with 6 or more crosses, nothing with fewer |
-| `sets` | Sets | Classic lanes and `sets: { points: 8 }`: a number crossed in all four colours scores 8 at the end (a lock counts once crossed, so 2 and 12 can be sets, though rarely) |
-| `sprint` | Sprint | red is a short lane: nums 4 to 10 (seven cells, the 10 its lock, still five crosses before it); the page draws it at the others' cell size, right-aligned so the locks line up |
+| `sets` | Sets | Crossix's lanes and `sets: { points: 8 }`: a number crossed in all four colours scores 8 at the end (a lock counts once crossed, so 2 and 12 can be sets, though rarely) |
+| `sprint` | Sprint | seven boxes a lane, some shared: red and yellow `[[2, 3], [4, 5], 6, 7, 8, [9, 10], [11, 12]]`, green and blue `[[12, 11], [10, 9], 8, 7, 6, [5, 4], [3, 2]]`; the last box is the lock; `marksBeforeLast: 4` for now (the lock numbers await a simulation). The page prints a shared box as "2-3" |
+
+### Shuffled boards
+
+A board with `shuffle: true` gets new lanes every game. The game carries a board code, `g.code`: five characters from
+`CODE_CHARS` (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`, no look-alikes). The lanes are a pure function of the code: FNV-1a of the
+code seeds a mulberry32 stream, and each lane's numbers go through a Fisher-Yates shuffle (`shuffleLane` in boards.js,
+the one place to add a constraint, such as which numbers may be a lock). `boardFor(g)` returns the board a game is played
+on: for a shuffled board, the board with those lanes and `code` (frozen, cached by code); for any other,
+`boardOf(g.board)`. Every engine function that takes the game uses it, and so does the page, so every phone with the same
+code has the same sheet. A board with `shuffle` and no `code` is the board before a game: the page says the lanes are
+shuffled for every game instead of listing numbers. `isCode(c)`, `readCode(text)` (a typed code: spaces dropped, lower
+case allowed; null when not a code) and `codeFrom(n)` (a code from any 32-bit number) are exported.
 
 Other exports: `MAX_PLAYERS` 5 (one device), `MAX_ONLINE` 8, `MAX_LANES` 6, `POINTS` (0 to 12 crosses), `points(n)` and
 `triangular(n)` (n(n+1)/2, for any count), and the lane rules every check goes through: `lastIndex(ln)`,
 `isLockCell(ln, i)`, `laneCloses(ln)` (only a lane with a lock closes), `takesColour(ln)`, `isStar(ln, i)`;
-`lockReady(b, sheet, l)` is in moves.js; `setsOf(b, sheet)` gives the numbers a sheet has as sets (used by `score`).
+`cellHas(cell, n)` (a cell holds n, shared boxes too); `lockReady(b, sheet, l)` is in moves.js; `setsOf(b, sheet)` gives the numbers a sheet has as sets (used by `score`).
 
 ## State
 
-Plain JSON, the Crossix state plus `board`, and two fields per sheet:
+Plain JSON, the Crossix state plus `board` (and `code` on a shuffled board), and two fields per sheet:
 
 ```
-{ v: 1, board: 'classic' | 'scrambled' | 'switchback' | 'bonus' | 'fifth' | 'risky' | 'sets' | 'sprint', mode: 'physical' | 'digital', seed, rng,
+{ v: 1, board: 'scrambled' | 'switchback' | 'bonus' | 'fifth' | 'risky' | 'sets' | 'sprint', mode: 'physical' | 'digital', seed, rng,
+  code?,                                          // the board code, exactly when the board has shuffle: true
   first, rolls?,                                  // who goes first, as Crossix (rolls missing: no roll was made)
   status: 'playing' | 'over',
   players: [{ name, marks: [[i...] per lane], locks: [bool per lane], penalties,
@@ -98,8 +114,11 @@ Plain JSON, the Crossix state plus `board`, and two fields per sheet:
 Marks in an ordered lane are strictly increasing cell indices, so the newest is the last; in an any-order lane they are
 unique, in the order crossed. Every per-lane array has one entry per board lane (five on `fifth`).
 
-`newGame({ board = 'classic', mode, names, seed, first = 0, rolls = [] })` throws for an unknown board (a page or the
-server only ever passes a board id from `BOARDS`). The board is fixed for the game: no action changes `g.board`.
+`newGame({ board = BOARDS[0].id, mode, names, seed, first = 0, rolls = [], code })` throws for an unknown board (a page
+or the server only ever passes a board id from `BOARDS`) or a `code` that is not one. On a shuffled board, `code` is
+the board code to play (a typed one, so several phones share a sheet); without it the code comes from the seed through
+a stream of its own, so `g.rng` and the dice are the same whatever the code. The board and its code are fixed for the
+game: no action changes `g.board` or `g.code`.
 
 ## Actions (`reduce(g, action)`)
 
@@ -171,7 +190,8 @@ while a free cross waits).
   anyOrder, whiteOnly, lock, risky,     // lane tags: any order; no die (white sum only); has a lock; risky params or null
   crosses,                              // this lane's cross count (the lock counts as one)
   lockNeed,                             // crosses still needed before the lock may be taken (0 when it may, or no lock)
-  cells: [{ index, value, marked, free, skipped, star, lock,
+  cells: [{ index, value,               // value: the cell's number, or an array for a shared box
+            marked, free, skipped, star, lock,
             choice,                     // digital choose phase, p not done: 'pick' | 'legal' | 'swap' | 'none'; else null
             picked,                     // 'white' | 'colour' | null: p's tentative pick sits here
             freeTarget }] }             // a tap here takes p's waiting free cross
@@ -191,7 +211,10 @@ nothing new (the page computes it from the game).
 
 Other helpers, as Crossix: `cellChoice(g, p, lane, index)`, `pickOptions(g, p)`, `pickedCells(b, dice, pick)`,
 `indexOf(b, lane, value)`, `isSkipped(b, sheet, l, i)`, `whiteSum`, `noPicks`, `hasPicks`, `canEnd(g, p)`. Note the
-board argument (`b = boardOf(g.board)`) on the ones that take a sheet rather than the game.
+board argument (`b = boardFor(g)`) on the ones that take a sheet rather than the game. `indexOf` finds the cell that
+holds a value, so a white 2 and a white 3 both land on Sprint's first red box; two sums on one box are one cell, so the
+existing same-cell rules apply (the white sum and a colour sum cannot both cross it, and a crossed box is gone for both
+numbers).
 
 ## Score breakdown
 
@@ -211,7 +234,8 @@ board argument (`b = boardOf(g.board)`) on the ones that take a sheet rather tha
 
 ## validState(g)
 
-The trust boundary for saves, undo history and rooms. On top of Crossix's checks: `board` is a known id and every
+The trust boundary for saves, undo history and rooms. On top of Crossix's checks: `board` is a known id (a save naming a board since taken off the list, such as `classic`, is refused: the page
+leaves it out of Saved games and an autosave of it opens the setup screen), `code` is a well formed board code exactly when the board is shuffled, and every
 per-lane array has that board's lane count; a lane without a lock is never closed; marks are increasing (ordered) or
 unique (any order); a lock exactly when its cell is marked with enough crosses, and its lane closed; `free` is a subset
 of the marks; `bonus` holds only lanes with stars, no more entries than the board has stars, and the oldest has a
@@ -224,11 +248,15 @@ board in both modes and a set of tampered states per board.
 Crossix's contract (`crossix-online-contract.md`) with `/api/crossix2/rooms` and these differences. Rooms carry
 `kind: 'crossix2'`; codes and ids never open a Crossix or other game's room. No new migration.
 
-- **Board**: `POST /api/crossix2/rooms` takes `{ name, board? }` (`board` a board id; missing means `classic`; anything
-  else is 400 `board`). The room view has `room.board`, which every seat sees in the lobby. The host changes it with
+- **Board**: `POST /api/crossix2/rooms` takes `{ name, board? }` (`board` a board id; missing means the first on the list,
+  `scrambled`; anything else, `classic` included, is 400 `board`). The room view has `room.board`, which every
+  seat sees in the lobby. The host changes it with
   `{ type: 'setBoard', board }` (lobby only: `started` once START is pressed, `not_host` for others; a bad id is 400).
   When the roll for first is decided the game starts with `newGame({ board: room.board, ... })`, so `game.board` is
-  fixed for the game; a rematch keeps it; after LEAVE back to the lobby the host may change it.
+  fixed for the game; a rematch keeps it; after LEAVE back to the lobby the host may change it. On a shuffled board the
+  code comes from a `seed()` call of its own, never from the game seed (the seed is hidden; a code made from it would
+  tell players about it), so every start and every rematch shuffles again. The view carries `game.code`, so every seat
+  draws the same lanes.
 - **Free cross**: `{ type: 'bonus', n, lane, index }` for your own oldest free cross in the bonus phase of roll `n`
   (`stale` for another roll, `illegal` when the engine refuses). Any version (it depends on nobody else).
 - **Skip** in the bonus phase, for a seat away a minute with a free cross waiting: puts it on its first target
@@ -245,3 +273,8 @@ Crossix's contract (`crossix-online-contract.md`) with `/api/crossix2/rooms` and
 - A game-ending roll still has its bonus phase (the prototype does this too).
 - Online Skip takes an away player's free cross on its first target rather than losing it.
 - `risky.fail` is a multiplier (0 gives nothing), so a later "lose points" variant is data.
+- Switchback's green and blue are the mirror of red and yellow (the typed list repeated 4 and 5).
+- The board code shows in the rules sheet, and only in a physical game (one phone or one room needs none). The setup
+  screen asks for one only for Physical on a shuffled board; empty means a new board. Restart and New game shuffle
+  again, so phones sharing a board share the new code again.
+- The tests use Sets (Crossix's lanes and rules, plus set points) where they used Classic as the plain board.
