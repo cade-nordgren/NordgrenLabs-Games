@@ -2,9 +2,10 @@
 
 Crossix II is Crossix with a choice of board. Classic plays exactly as Crossix (`site/crossix/engine`): the same
 actions, phases, physical and digital modes, roll for who goes first, and the same dice for the same seed. The other
-boards are data in `site/crossix2/engine/boards.js`; their rules are the owner's prototype's
-(`C:\Users\cades\Projects\artifacts\crossix-boards\index.html` and `RULINGS.md`, every rule still pending the owner's
-ruling). This file is what a page is built against.
+boards are data in `site/crossix2/engine/boards.js`; their rules start from the owner's prototype
+(`C:\Users\cades\Projects\artifacts\crossix-boards\index.html` and `RULINGS.md`), with the numbers of Bonus squares, Fifth
+lane and Risky lane retuned by overnight simulations (game length and blowouts near Classic's). This file is what a
+page is built against.
 
 ```
 site/crossix2/engine/boards.js   board data and schema, checkBoard, the small lane rules, emptySheet, score, standings
@@ -61,9 +62,9 @@ The five boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
 |---|---|---|
 | `classic` | Classic | nothing: red and yellow 2 to 12, green and blue 12 to 2 |
 | `scrambled` | Scrambled | numbers in a fixed mixed order per lane; each still ends on its lock, a 2 or a 12. Red 4 8 2 6 10 7 3 11 5 9 12; yellow 10 6 12 8 3 7 11 4 9 5 2; green 6 11 3 9 7 2 10 5 8 4 12; blue 8 3 11 5 7 12 4 9 6 10 2 |
-| `bonus` | Bonus squares | stars: red and green on cells 2 and 6 (their 3rd and 7th), yellow and blue on 4 and 8 (5th and 9th); `bonus` as the defaults above |
-| `fifth` | Fifth lane | a fifth lane `purple`, nums 2 3 4 10 11 12, `die: false, lock: false, anyOrder: true` |
-| `risky` | Risky lane | blue `risky: { min: 6, mult: 2, fail: 0 }` |
+| `bonus` | Bonus squares | stars on cells 2 and 3 (the 3rd and 4th) of every lane; `marksBeforeLast: 6`; `bonus` as the defaults above |
+| `fifth` | Fifth lane | a fifth lane `purple`, nums 2 3 6 7 9 11 12, `die: false, lock: false, anyOrder: true` |
+| `risky` | Risky lane | blue `risky: { min: 6, mult: 1, fail: 0 }`: its usual points with 6 or more crosses, nothing with fewer |
 
 Other exports: `MAX_PLAYERS` 5 (one device), `MAX_ONLINE` 8, `MAX_LANES` 6, `POINTS` (0 to 12 crosses), `points(n)` and
 `triangular(n)` (n(n+1)/2, for any count), and the lane rules every check goes through: `lastIndex(ln)`,
@@ -172,8 +173,9 @@ while a free cross waits).
 ```
 
 Lane tag text is the page's (Plain sentence case, our own words), built from the data so it stays right when the data
-changes: e.g. any order and white only for purple; for a risky lane "x{mult} at {min} or more crosses, else
-{fail === 0 ? 'nothing' : ...}" with `crosses` / `min` as progress; the lock rule "{lockNeed} more crosses to lock".
+changes: e.g. any order and white only for purple; for a risky lane "Needs {min} · {crosses}/{min}" when it only gates
+the usual points (`mult` 1, `fail` 0), else "Double with {min} crosses, else nothing · {crosses}/{min}"; the lock rule
+"{lockNeed} more crosses to lock".
 Dice tray: two whites plus one die per lane with `die` (purple has none; a closed lane's slot is empty, as Crossix).
 Penalty boxes: `board.maxPenalties`, each `-board.penalty`.
 

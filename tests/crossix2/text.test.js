@@ -36,9 +36,12 @@ test('every board has rules text from its data, and the numbers in it follow the
   assert.match(sheetRules(boardOf('classic'))[0], /red and yellow run 2 to 12; green and blue run 12 to 2/);
   assert.match(sheetRules(boardOf('classic'))[2], /five crosses/);
   assert.deepEqual(boardRules(boardOf('classic')), []);
-  assert.match(boardRules(boardOf('risky')).join(' '), /Blue is risky: with 6 or more crosses .* double its points, with fewer it scores nothing/);
+  assert.match(boardRules(boardOf('risky')).join(' '), /Blue scores only if you reach 6 crosses \(the lock counts\)\. With fewer it scores nothing\./);
+  assert.match(boardRules({ ...boardOf('risky'), lanes: [{ ...boardOf('risky').lanes[3], risky: { min: 6, mult: 2, fail: 0 } }] }).join(' '),
+    /Blue is risky: with 6 or more crosses .* double its points, with fewer it scores nothing/, 'a doubling lane still reads right');
   assert.match(boardRules(boardOf('fifth')).join(' '), /Purple is crossed in any order.*Purple has no die.*Purple has no lock/);
-  assert.match(boardRules(boardOf('bonus')).join(' '), /red and green on their third and seventh cells, yellow and blue on their fifth and ninth cells/);
+  assert.match(boardRules(boardOf('bonus')).join(' '), /Starred cells: red, yellow, green and blue on their third and fourth cells\./);
+  assert.match(sheetRules(boardOf('bonus'))[2], /six crosses/);
   assert.match(scoringRules(boardOf('classic')).join(' '), /1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78\. .*minus 5.*fourth penalty or two colours are locked/);
   // A retuned board reads right with no wording change.
   const b = { ...boardOf('classic'), marksBeforeLast: 4, maxPenalties: 3, locksToEnd: 3 };
@@ -50,7 +53,8 @@ test('lane tags come from the lane data and show risky progress', () => {
   const g = newGame({ board: 'risky', mode: 'physical', names: ['Ana'], seed: 1 });
   const v = sheetView(g, 0);
   assert.equal(laneTag(v[0]), '');
-  assert.equal(laneTag(v[3]), 'Double with 6 crosses, else nothing: 0 of 6');
+  assert.equal(laneTag(v[3]), 'Needs 6 \u00b7 0/6');
+  assert.equal(laneTag({ ...v[3], risky: { min: 6, mult: 2, fail: 0 } }), 'Double with 6 crosses, else nothing \u00b7 0/6');
   const f = sheetView(newGame({ board: 'fifth', mode: 'physical', names: ['Ana'], seed: 1 }), 0);
   assert.equal(laneTag(f[4]), 'Any order, white sum only');
 });

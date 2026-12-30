@@ -842,10 +842,12 @@ function renderGame() {
   eqEls.pen.textContent = sc.penalty;
   eqEls.total.replaceChildren(el('small', '', 'Total'), String(sc.total));
 }
-// A risky lane's score box says whether it doubles (x2) or scores nothing (x0) as things stand.
+// A risky lane's score box carries its multiplier as things stand (x0 when it scores nothing); none when it is x1.
+const riskyX = (ln, met) => ln.risky ? (met ? ln.risky.mult : ln.risky.fail) : 1;
 function markRisky(box, ln, met) {
-  if (!ln.risky) return box.removeAttribute('data-mark');
-  box.dataset.mark = `x${met ? ln.risky.mult : ln.risky.fail}`;
+  const m = riskyX(ln, met);
+  if (m === 1) return box.removeAttribute('data-mark');
+  box.dataset.mark = `x${m}`;
 }
 
 // Who won the roll for first player, until play is under way: the first roll, or with your own dice (no turns kept
@@ -1050,7 +1052,7 @@ function standingsList(list, g) {
   list.replaceChildren(...rows.map(r => {
     const li = el('li', r.rank === 1 ? 'glass first' : 'glass'), subs = el('div', 'subs');
     r.lanes.forEach((v, l) => {
-      const ln = b.lanes[l], s = el('span', '', ln.risky ? `${v} x${r.risky[l] ? ln.risky.mult : ln.risky.fail}` : v);
+      const ln = b.lanes[l], m = riskyX(ln, r.risky[l]), s = el('span', '', m === 1 ? v : `${v} x${m}`);
       s.style.setProperty('--c', laneColour(ln, l));
       s.setAttribute('aria-label', `${ln.name} ${v}${ln.risky ? `, ${r.crosses[l]} crosses, ${r.risky[l] ? 'risky lane met' : 'risky lane missed'}` : ''}`);
       subs.append(s);
@@ -1066,13 +1068,14 @@ function winnersLine(g) {
   const rows = standings(boardOf(g.board), g.players), top = rows.filter(r => r.rank === 1).map(r => g.players[r.i].name);
   return g.players.length === 1 ? `${rows[0].total} points` : top.length > 1 ? `Tie between ${listOf(top)}` : `${top[0]} wins`;
 }
-// What the special lanes did, one line each: a risky lane doubled or scored nothing, and free crosses taken.
+// What the special lanes did, one line each: a risky lane met or missed, and free crosses taken.
 function resultNotes(g) {
   const b = boardOf(g.board), rows = g.players.map(p => score(b, p)), solo = g.players.length === 1, out = [];
   b.lanes.forEach((ln, l) => {
     if (!ln.risky) return;
-    const say = (sc, p) => `${solo ? '' : `${p.name} `}${sc.crosses[l]} ${sc.crosses[l] === 1 ? 'cross' : 'crosses'}, x${sc.risky[l] ? ln.risky.mult : ln.risky.fail} for ${sc.lanes[l]}`;
-    out.push(`${ln.name} was risky (x${ln.risky.mult} with ${ln.risky.min} crosses): ${rows.map((sc, i) => say(sc, g.players[i])).join('; ')}.`);
+    const r = ln.risky, plain = r.mult === 1 && r.fail === 0;
+    const say = (sc, p) => `${solo ? '' : `${p.name} `}${sc.crosses[l]} ${sc.crosses[l] === 1 ? 'cross' : 'crosses'}, ${plain ? (sc.risky[l] ? `scored ${sc.lanes[l]}` : 'scored nothing') : `x${riskyX(ln, sc.risky[l])} for ${sc.lanes[l]}`}`;
+    out.push(`${plain ? `${ln.name} needed ${r.min} crosses` : `${ln.name} was risky (x${r.mult} with ${r.min} crosses)`}: ${rows.map((sc, i) => say(sc, g.players[i])).join('; ')}.`);
   });
   if (b.lanes.some(ln => ln.stars.length)) {
     const n = rows.map(sc => sc.free.reduce((a, c) => a + c, 0));

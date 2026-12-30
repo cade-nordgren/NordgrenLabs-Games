@@ -154,10 +154,10 @@ test('a classic roll: only the active seat rolls, Done checks the picks, the las
 test('bonus squares: a star crossed opens the bonus phase; each seat takes its own free cross; Skip takes it for an away seat', async () => {
   const { id, v } = await started(3, { board: 'bonus' });
   ok(await act(P[0], id, { type: 'roll' }, v));
-  await setDice(id, { w: [2, 2], c: [1, 1, 1, 1] }); // white 4: red's third cell and green's ninth... green 4 is index 8
+  await setDice(id, { w: [2, 2], c: [1, 1, 1, 1] }); // white 4: red's third cell (a star); green 4 is its ninth (none)
   ok(await act(P[1], id, { type: 'done', n: 1, picks: pick(0) }, 0)); // Ben: red 4, a star
   ok(await act(P[2], id, { type: 'done', n: 1, picks: pick(0) }, 0)); // Cy: red 4, a star
-  let r = ok(await act(P[0], id, { type: 'done', n: 1, picks: pick(1) }, 0)); // Ana: yellow 4, not a star
+  let r = ok(await act(P[0], id, { type: 'done', n: 1, picks: pick(2) }, 0)); // Ana: green 4, not a star
   let g = r.body.view.game;
   assert.equal(g.turn.phase, 'bonus');
   assert.deepEqual(g.players.map(p => p.bonus), [[], [0], [0]]);

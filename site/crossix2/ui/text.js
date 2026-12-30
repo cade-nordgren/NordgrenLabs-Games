@@ -19,7 +19,10 @@ const failWords = f => f === 0 ? 'nothing' : f === 1 ? 'its normal points' : f =
 // The short tag over a lane on the sheet, or '' for a plain lane. v: one lane of sheetView (or a board lane).
 export function laneTag(v) {
   const parts = [];
-  if (v.risky) parts.push(`${times(v.risky.mult)} with ${v.risky.min} crosses, else ${v.risky.fail === 0 ? 'nothing' : times(v.risky.fail)}${v.crosses === undefined ? '' : `: ${v.crosses} of ${v.risky.min}`}`);
+  if (v.risky) {
+    const r = v.risky, progress = v.crosses === undefined ? '' : ` \u00b7 ${v.crosses}/${r.min}`;
+    parts.push(r.mult === 1 && r.fail === 0 ? `needs ${r.min}${progress}` : `${times(r.mult)} with ${r.min} crosses, else ${r.fail === 0 ? 'nothing' : times(r.fail)}${progress}`);
+  }
   if (v.anyOrder) parts.push('any order');
   if (v.whiteOnly ?? !v.die) parts.push('white sum only');
   if (!v.lock && !v.anyOrder) parts.push('no lock');
@@ -63,7 +66,9 @@ export function boardRules(b) {
     if (!ln.lock) out.push(`${ln.name} has no lock and never closes.`);
     if (ln.risky) {
       const r = ln.risky;
-      out.push(`${ln.name} is risky: with ${r.min} or more crosses (the lock counts) it scores ${times(r.mult)}${r.mult > 1 ? ' its points' : ''}, with fewer it scores ${failWords(r.fail)}.`);
+      out.push(r.mult === 1 && r.fail === 0
+        ? `${ln.name} scores only if you reach ${r.min} crosses (the lock counts). With fewer it scores nothing.`
+        : `${ln.name} is risky: with ${r.min} or more crosses (the lock counts) it scores ${times(r.mult)}${r.mult > 1 ? ' its points' : ''}, with fewer it scores ${failWords(r.fail)}.`);
     }
   }
   const starred = b.lanes.filter(ln => ln.stars.length);

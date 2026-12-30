@@ -422,7 +422,7 @@ test('standings rank by total, ties share a rank', () => {
 
 // ---------------------------------------------------------------- the boards as data
 
-test('every board is well formed, and the prototype numbers are exact', () => {
+test('every board is well formed, and the tuned numbers are exact', () => {
   assert.deepEqual(BOARDS.map(b => b.id), ['classic', 'scrambled', 'bonus', 'fifth', 'risky']);
   for (const b of BOARDS) {
     for (const ln of b.lanes) {
@@ -435,11 +435,12 @@ test('every board is well formed, and the prototype numbers are exact', () => {
   }
   const sc = boardOf('scrambled').lanes.map(l => l.nums.join(' '));
   assert.deepEqual(sc, ['4 8 2 6 10 7 3 11 5 9 12', '10 6 12 8 3 7 11 4 9 5 2', '6 11 3 9 7 2 10 5 8 4 12', '8 3 11 5 7 12 4 9 6 10 2']);
-  assert.deepEqual(boardOf('bonus').lanes.map(l => l.stars), [[2, 6], [4, 8], [2, 6], [4, 8]]);
+  assert.deepEqual(boardOf('bonus').lanes.map(l => l.stars), [[2, 3], [2, 3], [2, 3], [2, 3]]);
+  assert.equal(boardOf('bonus').marksBeforeLast, 6);
   assert.deepEqual(boardOf('bonus').bonus, { target: 'next', sameLane: false, lock: false, chain: false });
   const p = boardOf('fifth').lanes[P5];
-  assert.deepEqual([p.id, p.nums, p.die, p.lock, p.anyOrder], ['purple', [2, 3, 4, 10, 11, 12], false, false, true]);
-  assert.deepEqual(boardOf('risky').lanes.map(l => l.risky), [null, null, null, { min: 6, mult: 2, fail: 0 }]);
+  assert.deepEqual([p.id, p.nums, p.die, p.lock, p.anyOrder], ['purple', [2, 3, 6, 7, 9, 11, 12], false, false, true]);
+  assert.deepEqual(boardOf('risky').lanes.map(l => l.risky), [null, null, null, { min: 6, mult: 1, fail: 0 }]);
   assert.equal(boardOf('nope'), null);
   assert.throws(() => newGame({ board: 'nope', mode: 'digital', names: ['A'], seed: 1 }));
 });
@@ -495,8 +496,8 @@ const bonusGame = (names = ['Ana', 'Ben']) => dig(names, 'bonus');
 const free = (player, lane, index) => ({ type: 'bonus', player, lane, index });
 
 test('bonus: crossing a star earns a free cross after the roll; it goes in another open lane on the next cell', () => {
-  let g = rolled(bonusGame(), [2, 2], [1, 1, 1, 1]); // white 4: red's third cell, a star; yellow's third is not
-  g = act(g, W(0, R)); g = act(g, W(1, Y));
+  let g = rolled(bonusGame(), [2, 2], [1, 1, 1, 1]); // white 4: red's third cell, a star; green's ninth is not
+  g = act(g, W(0, R)); g = act(g, W(1, G));
   g = act(g, done(0));
   assert.deepEqual(g.players[0].bonus, [], 'nothing until the roll resolves');
   g = act(g, done(1));
@@ -525,10 +526,12 @@ test('bonus: a free cross goes after the newest cross in that lane, never on a l
   s.marks[G] = [3];
   assert.deepEqual(freeTargets(BO, cl, s, R).find(x => x.lane === G), { lane: G, index: 4 });
   assert.ok(!freeTargets(BO, [false, false, true, false], s, R).some(x => x.lane === G), 'not in a closed lane');
-  // With the lock option the lock cell is a target once the lane has its five crosses.
+  // With the lock option the lock cell is a target once the lane has its six crosses (this board needs six).
   const LB = { ...BO, bonus: { ...BO.bonus, lock: true } };
   assert.ok(!freeTargets(LB, cl, s, R).some(x => x.lane === Y), 'one cross: still no lock');
   s.marks[Y] = [0, 1, 2, 3, 9];
+  assert.ok(!freeTargets(LB, cl, s, R).some(x => x.lane === Y), 'five crosses: still no lock');
+  s.marks[Y] = [0, 1, 2, 3, 4, 9];
   assert.ok(freeTargets(LB, cl, s, R).some(x => x.lane === Y && x.index === 10));
   // Lost: Ana's only other lanes are closed or at their lock, so the star earns nothing and play goes on.
   let g = bonusGame();
@@ -543,9 +546,10 @@ test('bonus: a free cross goes after the newest cross in that lane, never on a l
 
 test('bonus: two stars on one roll give two free crosses, oldest first; everyone takes theirs in any order', () => {
   let g = bonusGame(['Ana', 'Ben']);
-  g = rolled(g, [2, 2], [1, 1, 1, 1]); // white 4 = red star (cell 2); white 2 + green ... green counts down: 4 is index 8
-  // Ana: white 4 on red (a star) and white 2 + yellow 4 = 6 on yellow (index 4, a star). Ben: white 4 on green (index 8).
-  g.turn.dice = { w: [2, 2], c: [1, 4, 1, 1] };
+  g = rolled(g, [2, 2], [1, 1, 1, 1]);
+  // Ana: white 4 on red (cell 2, a star) and white 2 + yellow 3 = 5 on yellow (cell 3, a star). Ben: white 4 on green
+  // (green counts down: 4 is cell 8, no star).
+  g.turn.dice = { w: [2, 2], c: [1, 3, 1, 1] };
   g = act(g, W(0, R)); g = act(g, C(0, Y, 0));
   g = act(g, W(1, G));
   g = act(act(g, done(0)), done(1));
@@ -553,30 +557,30 @@ test('bonus: two stars on one roll give two free crosses, oldest first; everyone
   assert.deepEqual(g.players[1].bonus, [], 'green 4 is not a star');
   // First free cross comes from red: yellow is allowed; the second from yellow: red is allowed.
   assert.ok(bonusTargets(g, 0).some(x => x.lane === Y));
-  g = act(g, free(0, Y, 5));
+  g = act(g, free(0, Y, 4));
   assert.equal(g.turn.phase, 'bonus', 'one more to take');
   assert.ok(!bonusTargets(g, 0).some(x => x.lane === Y), 'the second is from yellow: not yellow');
   g = act(g, free(0, R, 3));
   assert.deepEqual(g.players[0].marks[R], [2, 3]);
-  assert.deepEqual(g.players[0].free, [[3], [5], [], []]);
+  assert.deepEqual(g.players[0].free, [[3], [4], [], []]);
   assert.equal(g.turn.phase, 'roll');
 });
 
 test('bonus: a free cross on a star earns nothing more (unless the board chains)', () => {
   let g = bonusGame();
-  g.players[0].marks[B] = [3]; // blue's next cell, index 4, is a star
+  g.players[0].marks[B] = [1]; // blue's next cell, index 2, is a star
   g = rolled(g, [2, 2], [1, 1, 1, 1]);
   g = act(act(act(g, W(0, R)), done(0)), done(1));
-  g = act(g, free(0, B, 4));
-  assert.deepEqual(g.players[0].marks[B], [3, 4]);
+  g = act(g, free(0, B, 2));
+  assert.deepEqual(g.players[0].marks[B], [1, 2]);
   assert.deepEqual(g.players[0].bonus, [], 'no chain');
   assert.equal(g.turn.phase, 'roll');
 });
 
 test('bonus: free crosses after a game-ending roll are still taken, then the game ends', () => {
   let g = bonusGame(['Ana', 'Ben']);
-  g.players[0].marks[R] = [0, 1, 2, 3, 4]; // Ana can lock red with a 12
-  g.players[1].marks[Y] = [0, 1, 2, 3, 4]; // Ben can lock yellow with a 12
+  g.players[0].marks[R] = [0, 1, 2, 3, 4, 5]; // Ana can lock red with a 12 (six crosses on this board)
+  g.players[1].marks[Y] = [0, 1, 2, 3, 4, 5]; // Ben can lock yellow with a 12
   g.players[1].marks[G] = [0, 1]; // Ben's green: next is index 2 (10), a star
   g = rolled(g, [4, 6], [6, 6, 6, 6]); // white 10; Ana: white 6 + red 6 = 12
   g = act(g, C(0, R, 1)); // Ana locks red
@@ -590,10 +594,10 @@ test('bonus: free crosses after a game-ending roll are still taken, then the gam
   assert.equal(g.status, 'playing');
   // Now a game-ending roll with a star crossed: Ben rolls, locks yellow (second closed lane), Ana crosses a star.
   g = rolled(g, [6, 6], [null, 6, 6, 6]);
-  g.players[0].marks[B] = [3]; // Ana: blue's next is a star at index 4 (8)? Blue counts down: 8 is index 4.
-  g.turn.dice = { w: [2, 6], c: [null, 6, 6, 6] }; // white 8; Ben: white 6 + yellow 6 = 12
+  g.players[0].marks[B] = [1]; // Ana: blue's next is a star at index 2 (blue counts down: 10)
+  g.turn.dice = { w: [4, 6], c: [null, 6, 6, 6] }; // white 10; Ben: white 6 + yellow 6 = 12
   g = act(g, C(1, Y, 1));
-  g = act(g, W(0, B)); // Ana: blue 8, a star
+  g = act(g, W(0, B)); // Ana: blue 10, a star
   g = act(act(g, done(0)), done(1));
   assert.equal(endReason(g), 'locks');
   assert.deepEqual([g.status, g.turn.phase], ['playing', 'bonus'], 'the end waits for the free cross');
@@ -637,16 +641,16 @@ test('bonus: options as data: sameLane, target any, chain', () => {
 const FI = boardOf('fifth');
 
 test('fifth lane: white sum only, any order, each number once, no lock, never closes, same table', () => {
-  let g = rolled(dig(['Ana', 'Ben'], 'fifth'), [5, 6], [1, 1, 1, 1, null]); // white 11: purple's fifth cell
-  assert.equal(cellChoice(g, 0, P5, 4).state, 'legal');
-  assert.equal(cellChoice(g, 1, P5, 4).state, 'legal', 'anyone may use the white sum there');
+  let g = rolled(dig(['Ana', 'Ben'], 'fifth'), [5, 6], [1, 1, 1, 1, null]); // white 11: purple's sixth cell
+  assert.equal(cellChoice(g, 0, P5, 5).state, 'legal');
+  assert.equal(cellChoice(g, 1, P5, 5).state, 'legal', 'anyone may use the white sum there');
   g = act(g, W(1, P5));
   g = act(act(g, W(0, R)), done(0));
   g = act(g, done(1));
-  assert.deepEqual(g.players[1].marks[P5], [4]);
+  assert.deepEqual(g.players[1].marks[P5], [5]);
   // Any order: a 2 (index 0) after the 11.
   const s = g.players[1];
-  assert.ok(canMark(FI, s, g.closed, P5, 0) && !canMark(FI, s, g.closed, P5, 4));
+  assert.ok(canMark(FI, s, g.closed, P5, 0) && !canMark(FI, s, g.closed, P5, 5));
   assert.ok(!isSkipped(FI, s, P5, 0), 'nothing in purple is ever skipped');
   // Purple takes no colour die: a roll gives it none, and a colour pick there is refused.
   g = reduce(g, { type: 'roll' });
@@ -658,18 +662,18 @@ test('fifth lane: white sum only, any order, each number once, no lock, never cl
   assert.equal(validState(bad), false, 'purple never has a die');
   g = act(g, W(1, P5)); // white 2 in purple, left of the 11
   g = act(act(g, done(1)), done(0));
-  assert.deepEqual(g.players[1].marks[P5], [4, 0]);
-  // A white 7 has no purple cell.
-  g = rolled(g, [3, 4], [1, 1, 1, 1, null]);
+  assert.deepEqual(g.players[1].marks[P5], [5, 0]);
+  // A white 8 has no purple cell.
+  g = rolled(g, [4, 4], [1, 1, 1, 1, null]);
   assert.ok(FI.lanes[P5].nums.every((_, i) => cellChoice(g, 0, P5, i).state === 'none'));
   // Scoring and never closing.
   const t = emptySheet(FI, 'A');
-  t.marks[P5] = [0, 1, 2, 3, 4, 5];
-  assert.equal(score(FI, t).lanes[P5], 21);
+  t.marks[P5] = [0, 1, 2, 3, 4, 5, 6];
+  assert.equal(score(FI, t).lanes[P5], 28);
   assert.ok(!t.locks[P5]);
   let p = phys(['Ana'], 'fifth');
-  p = marks(p, 0, P5, [5, 0, 1, 2, 3, 4]);
-  assert.deepEqual(p.closed, [false, false, false, false, false], 'all six crossed: still open');
+  p = marks(p, 0, P5, [6, 0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(p.closed, [false, false, false, false, false], 'all seven crossed: still open');
   no(p, { type: 'close', lane: P5 }, 'purple cannot be closed from elsewhere');
   const closedP = phys(['Ana'], 'fifth'); closedP.closed[P5] = true;
   assert.equal(validState(closedP), false, 'a closed purple is a tampered state');
@@ -682,20 +686,20 @@ test('fifth lane: white sum only, any order, each number once, no lock, never cl
 
 const RI = boardOf('risky');
 
-test('risky lane: double at the threshold (the lock counts), nothing below it', () => {
+test('risky lane: its usual points at the threshold (the lock counts), nothing below it', () => {
   const s = emptySheet(RI, 'A');
   s.marks[B] = [0, 1, 2, 3, 4];
   let sc = score(RI, s);
   assert.deepEqual([sc.lanes[B], sc.base[B], sc.risky[B], sc.crosses[B]], [0, 15, false, 5], 'five crosses: nothing');
   s.marks[B].push(5);
   sc = score(RI, s);
-  assert.deepEqual([sc.lanes[B], sc.base[B], sc.risky[B]], [42, 21, true], 'six crosses: double');
+  assert.deepEqual([sc.lanes[B], sc.base[B], sc.risky[B]], [21, 21, true], 'six crosses: the usual points');
   assert.equal(score(CL, s).lanes[B], 21, 'classic scores the same sheet 21');
   assert.deepEqual(sc.risky.slice(0, 3), [null, null, null], 'other lanes are plain');
   // Five numbers and the lock make six crosses.
   const k = emptySheet(RI, 'A');
   k.marks[B] = [0, 1, 2, 3, 4, 10]; k.locks[B] = true;
-  assert.equal(score(RI, k).lanes[B], 2 * POINTS[7]);
+  assert.equal(score(RI, k).lanes[B], POINTS[7]);
   assert.equal(score(RI, emptySheet(RI, 'A')).lanes[B], 0);
   // The numbers are data.
   assert.equal(laneScore({ risky: { min: 3, mult: 3, fail: -1 } }, 2).points, -3);
@@ -704,7 +708,7 @@ test('risky lane: double at the threshold (the lock counts), nothing below it', 
   let g = phys(['Ana', 'Ben'], 'risky');
   g = marks(g, 0, B, [0, 1, 2, 3, 4]);
   g = marks(g, 1, B, [0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(standings(RI, g.players).map(r => [r.i, r.total]), [[1, 42], [0, 0]]);
+  assert.deepEqual(standings(RI, g.players).map(r => [r.i, r.total]), [[1, 21], [0, 0]]);
 });
 
 // ---------------------------------------------------------------- the page's sheet view
@@ -722,7 +726,7 @@ test('sheetView: cell states and lane tags for any board', () => {
   assert.equal(v[R].cells[1].choice, 'swap');
   assert.equal(sheetView(g, 1)[R].cells[0].choice, 'none');
   const r = sheetView(dig(['A'], 'risky'), 0);
-  assert.deepEqual(r[B].risky, { min: 6, mult: 2, fail: 0 });
+  assert.deepEqual(r[B].risky, { min: 6, mult: 1, fail: 0 });
   // Stars, free crosses and free-cross targets.
   let b = rolled(bonusGame(), [2, 2], [1, 1, 1, 1]);
   b = act(act(act(b, W(0, R)), done(0)), done(1));

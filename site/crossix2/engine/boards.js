@@ -40,7 +40,8 @@ const lane = (id, name, nums, x = {}) => ({ id, name, nums, ...LANE, ...x });
 const classic = () => [lane('red', 'Red', UP), lane('yellow', 'Yellow', UP), lane('green', 'Green', DOWN), lane('blue', 'Blue', DOWN)];
 const board = (id, name, blurb, lanes, x = {}) => deepFreeze(checkBoard({ id, name, blurb, ...RULES, ...x, bonus: { ...RULES.bonus, ...x.bonus }, lanes }));
 
-// The boards on offer, in menu order. Numbers and positions are the prototype's (artifacts/crossix-boards).
+// The boards on offer, in menu order. Scrambled is the prototype's (artifacts/crossix-boards); the others' numbers come
+// from the overnight simulations (game length and blowouts near Classic's).
 export const BOARDS = [
   board('classic', 'Classic', 'The original sheet.', classic()),
   board('scrambled', 'Scrambled', 'Each lane has its own mixed number order.', [
@@ -49,12 +50,15 @@ export const BOARDS = [
     lane('green', 'Green', [6, 11, 3, 9, 7, 2, 10, 5, 8, 4, 12]),
     lane('blue', 'Blue', [8, 3, 11, 5, 7, 12, 4, 9, 6, 10, 2]),
   ], { rules: ['A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
-  board('bonus', 'Bonus squares', 'Cross a starred cell to earn a free cross elsewhere.',
-    classic().map((l, k) => ({ ...l, stars: k % 2 ? [4, 8] : [2, 6] }))),
-  board('fifth', 'Fifth lane', 'A purple lane of six numbers, crossed in any order.',
-    [...classic(), lane('purple', 'Purple', [2, 3, 4, 10, 11, 12], { die: false, lock: false, anyOrder: true })]),
-  board('risky', 'Risky lane', 'Blue scores double, or nothing.',
-    classic().map(l => l.id === 'blue' ? { ...l, risky: { min: 6, mult: 2, fail: 0 } } : l)),
+  // Stars early in every lane, and a sixth cross before a lock, so free crosses do not cut the game short.
+  board('bonus', 'Bonus squares', 'Cross a starred cell to earn a free cross elsewhere. Locks need six crosses.',
+    classic().map(l => ({ ...l, stars: [2, 3] })), { marksBeforeLast: 6 }),
+  // Seven numbers, so purple earns its share of points without a die of its own.
+  board('fifth', 'Fifth lane', 'A purple lane of seven numbers, crossed in any order.',
+    [...classic(), lane('purple', 'Purple', [2, 3, 6, 7, 9, 11, 12], { die: false, lock: false, anyOrder: true })]),
+  // No doubling: every doubling version caused blowouts.
+  board('risky', 'Risky lane', 'Blue scores only if you reach six crosses.',
+    classic().map(l => l.id === 'blue' ? { ...l, risky: { min: 6, mult: 1, fail: 0 } } : l)),
 ];
 
 export const boardOf = id => BOARDS.find(b => b.id === id) ?? null;

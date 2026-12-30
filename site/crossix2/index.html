@@ -364,9 +364,9 @@ div.bd { background: var(--solid); }
 .rrow.win { box-shadow: 0 0 0 3px var(--accent), 0 8px 28px color-mix(in srgb, var(--accent) 45%, transparent); animation: glow 1.8s ease-in-out infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 0 3px var(--accent), 0 10px 46px color-mix(in srgb, var(--accent) 80%, transparent); } }
 #skip { display: block; margin: 14px auto 0; }
-/* What the special lanes did: risky doubled or zero, free crosses taken. */
+/* What the special lanes did: a risky lane met or missed, free crosses taken. */
 .notes { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--ink2); text-align: center; }
-/* A risky lane's box carries a small x2 or x0 in its corner. */
+/* A risky lane's box carries its multiplier (x0 when it scores nothing) in its corner. */
 .t[data-mark] { position: relative; }
 .t[data-mark]::after { content: attr(data-mark); position: absolute; top: 1px; right: 3px; font: 700 9px/1 var(--num); color: var(--ink2); }
 .rrow .t[data-mark]::after { top: 0; right: 2px; }
