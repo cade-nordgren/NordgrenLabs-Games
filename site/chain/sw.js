@@ -1,6 +1,6 @@
 // Chain sheet: precache the game, serve from the cache at once and refresh the copy in the background.
 // Bump VERSION whenever FILES changes; old caches are deleted on activate.
-const VERSION = 'chain-v1';
+const VERSION = 'chain-v2';
 const FILES = [
   './', 'manifest.webmanifest',
   'engine/core.js', 'engine/shared.js', 'engine/v1.js', 'engine/v2.js', 'engine/v3.js', 'engine/v4.js', 'engine/v5.js',

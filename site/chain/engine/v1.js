@@ -6,7 +6,7 @@ import { BLUE_N, BLUE_BONUS, BLUE_PTS, YROWS, yellowTargets, yellowFree, yellowS
 export const id = 1, name = 'Original';
 export const RED_N = 6, RED_CAP = 30;
 export const GREEN = [3, 8, 5, 10, 6, 2, 4, 11, 7];
-export const RED_BONUS = { 2: 'b', 4: 'b', 6: 'g' };
+export const RED_BONUS = { 2: 'b', 4: 'g', 6: 'y' }; // owner, 2026-12-30: blue, then green, then yellow
 // Green lines: rows give a free yellow, columns a free red.
 export const LINES = [[0, 1, 2, 'y'], [3, 4, 5, 'y'], [6, 7, 8, 'y'], [0, 3, 6, 'r'], [1, 4, 7, 'r'], [2, 5, 8, 'r']];
 

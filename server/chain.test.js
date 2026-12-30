@@ -152,6 +152,7 @@ test('a game plays to the end, then a rematch rolls for first again in the same 
   }
   assert.equal(r.body.view.game.phase, 'over');
   assert.equal(r.body.view.room.phase, 'over');
+  assert.equal((await act(P[0], id, { type: 'save' })).body.reason, 'illegal', 'no saving a finished game');
   ok(await act(P[0], id, { type: 'REMATCH' }));
   r = ok(await act(P[1], id, { type: 'REMATCH' }));
   assert.ok(r.body.view.game.rollOff, 'everyone rolls for first again');
@@ -160,4 +161,39 @@ test('a game plays to the end, then a rematch rolls for first again in the same 
     r = ok(await act(P[i], id, { type: 'firstRoll' }));
   }
   assert.equal(r.body.view.game.version, 5);
+});
+
+test('save and exit: anyone pauses the game, nothing plays while paused, anyone resumes; a paused room outlives the idle day', async () => {
+  const { id, r: first } = await started(3);
+  let r = first, g = r.body.view.game;
+  assert.equal(r.body.view.room.paused, null);
+  r = ok(await act(P[g.roller], id, { type: 'roll', n: 0 }, r.body.version));
+  g = r.body.view.game;
+  const other = (g.roller + 1) % 3;
+  r = ok(await act(P[other], id, { type: 'save' }, 0));
+  assert.equal(r.body.view.room.paused, ['Host', 'P1', 'P2'][other], 'who saved it, for every phone');
+  assert.equal(ok(await poll(P[g.roller], id)).body.view.room.paused, r.body.view.room.paused);
+  assert.deepEqual(r.body.view.game.sheets, g.sheets, 'every sheet kept');
+  assert.equal((await act(P[other], id, { type: 'write', n: 1, ...spot(g, other) }, r.body.version)).body.reason, 'paused');
+  assert.equal((await act(P[g.roller], id, { type: 'done', n: 1 }, r.body.version)).body.reason, 'paused');
+  assert.equal((await act(P[0], id, { type: 'LEAVE' })).body.reason, 'started', 'a seat stays in a paused game');
+  ok(await act(P[0], id, { type: 'save' }, 0)); // already paused: no change
+  // Two days idle: still there for everyone seated.
+  await db.prepare('UPDATE rooms SET updated_at = ? WHERE id = ?').bind(Date.now() - 2 * 86400000, id).run();
+  ok(await create(P[7], 'Cleaner'));
+  r = ok(await act(P[2], id, { type: 'resume' }, 0));
+  assert.equal(r.body.view.room.paused, null);
+  assert.equal(r.body.view.game.n, 1, 'the same roll carries on');
+  ok(await act(P[other], id, { type: 'write', n: 1, ...spot(g, other) }, r.body.version));
+  const state = JSON.parse((await db.prepare('SELECT state FROM rooms WHERE id = ?').bind(id).first()).state);
+  assert.ok(!('keepUntil' in state), 'resumed: back on the usual idle day');
+});
+
+test('save is refused in the lobby and during the roll for first (after the end: above)', async () => {
+  const c = ok(await create(P[0]));
+  assert.equal((await act(P[0], c.body.id, { type: 'save' })).body.reason, 'not_started');
+  ok(await join(P[1], c.body.view.room.code));
+  const r = ok(await act(P[0], c.body.id, { type: 'START' }));
+  assert.ok(r.body.view.game.rollOff);
+  assert.equal((await act(P[0], c.body.id, { type: 'save' })).body.reason, 'illegal');
 });
