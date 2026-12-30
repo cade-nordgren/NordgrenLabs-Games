@@ -616,7 +616,7 @@ function buildSets(b) {
     return tile;
   });
   box.replaceChildren(...setEls);
-  box.setAttribute('aria-label', `Sets: cross a number in all ${dice.length} colours for ${b.sets.points} points`);
+  box.setAttribute('aria-label', `Sets: cross a number in all ${dice.length} colors for ${b.sets.points} points`);
 }
 function paintSets(g, p) {
   const v = setsView(g, p);
@@ -626,7 +626,7 @@ function paintSets(g, p) {
     t.classList.toggle('done', x.done);
     t.classList.toggle('dead', x.dead && !x.done);
     [...t.lastChild.children].forEach((i, j) => i.classList.toggle('on', x.have[j]));
-    t.setAttribute('aria-label', `${x.value}: ${x.done ? 'a set' : x.dead ? 'can no longer be a set' : `${x.have.filter(Boolean).length} of ${x.have.length} colours`}`);
+    t.setAttribute('aria-label', `${x.value}: ${x.done ? 'a set' : x.dead ? 'can no longer be a set' : `${x.have.filter(Boolean).length} of ${x.have.length} colors`}`);
   });
 }
 // A lane with a lock and fewer numbers than the board's longest (Sprint's red) is drawn short: same cells, lock aligned.
@@ -1098,7 +1098,7 @@ function openPicker(l) {
 function paintPicker() {
   const g = S.g, lv = sheetView(g, S.sel)[pickLane];
   bigCells.forEach((c, i) => paintCell(c, lv, { ...lv.cells[i], lane: pickLane }));
-  $('pickerNote').textContent = `${g.players[S.sel].name}. ${lv.closed ? 'This colour is closed.' : bonusNow() && lv.cells.some(c => c.freeTarget) ? 'Tap the gold ring for your free cross.' : 'Tap a number to cross it off.'}`;
+  $('pickerNote').textContent = `${g.players[S.sel].name}. ${lv.closed ? 'This color is closed.' : bonusNow() && lv.cells.some(c => c.freeTarget) ? 'Tap the gold ring for your free cross.' : 'Tap a number to cross it off.'}`;
 }
 $('pickerDone').onclick = () => $('picker').close();
 

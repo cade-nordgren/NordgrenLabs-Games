@@ -2,7 +2,7 @@
   "id": "/crossix2/",
   "name": "Crossix II",
   "short_name": "Crossix II",
-  "description": "Crossix with a choice of boards: cross off numbers in coloured lanes, with your own dice or dice on screen.",
+  "description": "Crossix with a choice of boards: cross off numbers in colored lanes, with your own dice or dice on screen.",
   "start_url": "/crossix2/",
   "scope": "/crossix2/",
   "display": "standalone",

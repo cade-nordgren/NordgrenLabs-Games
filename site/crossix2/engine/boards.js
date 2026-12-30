@@ -67,7 +67,7 @@ export const BOARDS = [
   // No doubling: every doubling version caused blowouts.
   board('risky', 'Risky lane', 'Blue scores only if you reach six crosses.',
     classic().map(l => l.id === 'blue' ? { ...l, risky: { min: 6, mult: 1, fail: 0 } } : l)),
-  board('sets', 'Sets', 'Cross a number in all four colours for 8 points.', classic(), { sets: { points: 8 } }),
+  board('sets', 'Sets', 'Cross a number in all four colors for 8 points.', classic(), { sets: { points: 8 } }),
   // Seven boxes a lane, some shared by two numbers; the last box is the lock. The usual five crosses before a lock and two locks
   // to end: of the lock rules simulated, the only one that keeps game length within a quarter of the original's.
   board('sprint', 'Sprint', 'Seven boxes a lane. A box with two numbers takes either one.',

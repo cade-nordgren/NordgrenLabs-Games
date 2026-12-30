@@ -53,7 +53,7 @@ export function sheetRules(b) {
   if (ordered.length) out.push(`Cross numbers off from left to right only${ordered.length < b.lanes.length ? ` (${and(ordered.map(low))})` : ''}. Anything you skip is gone for good.`);
   const locked = b.lanes.filter(ln => ln.lock);
   if (locked.length) {
-    out.push(`The last number in ${locked.length === b.lanes.length ? 'a lane' : `${and(locked.map(low))}`} needs ${countWord(b.marksBeforeLast)} crosses in that lane first. It shares a cell with the lock: crossing it counts as two crosses and closes that colour for everyone.`);
+    out.push(`The last number in ${locked.length === b.lanes.length ? 'a lane' : `${and(locked.map(low))}`} needs ${countWord(b.marksBeforeLast)} crosses in that lane first. It shares a cell with the lock: crossing it counts as two crosses and closes that color for everyone.`);
   }
   return out;
 }
@@ -82,7 +82,7 @@ export function boardRules(b) {
     out.push(`A free cross is not optional, and it is lost when it has nowhere to go. A free cross on a star ${o.chain ? 'earns another' : 'earns nothing more'}.`);
     out.push('With your own dice, a free cross waits on your sheet: tap a cell with a gold ring to take it when you like.');
   }
-  if (b.sets) out.push(`When you have crossed the same number in every colour lane, that number is a set. Each set scores ${b.sets.points} points at the end; a lock counts once it is crossed.`);
+  if (b.sets) out.push(`When you have crossed the same number in every color lane, that number is a set. Each set scores ${b.sets.points} points at the end; a lock counts once it is crossed.`);
   return [...out, ...b.rules];
 }
 const ln1 = cells => cells.includes(' and ') ? 'cells' : 'cell';
@@ -93,7 +93,7 @@ export function scoringRules(b) {
   return [
     `Each lane scores by its crosses: ${POINTS.slice(1, most + 1).join(', ')}.`,
     `Each penalty is minus ${b.penalty}.`,
-    `The game ends when someone takes a ${ordinal(b.maxPenalties)} penalty or ${countWord(b.locksToEnd)} ${b.locksToEnd === 1 ? 'colour is' : 'colours are'} locked.`,
+    `The game ends when someone takes a ${ordinal(b.maxPenalties)} penalty or ${countWord(b.locksToEnd)} ${b.locksToEnd === 1 ? 'color is' : 'colors are'} locked.`,
   ];
 }
 
@@ -106,5 +106,5 @@ export function endLine(g) {
   }
   if (why !== 'locks') return '';
   const shut = closedLanes(g).map(l => low(b.lanes[l]));
-  return `${cap(countWord(shut.length))} ${shut.length === 1 ? 'colour is' : 'colours are'} locked: ${and(shut)}.`;
+  return `${cap(countWord(shut.length))} ${shut.length === 1 ? 'color is' : 'colors are'} locked: ${and(shut)}.`;
 }

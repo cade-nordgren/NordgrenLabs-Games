@@ -13,10 +13,10 @@ const overWith = (board, lanes, names = ['Ana', 'Ben']) => {
   return g;
 };
 
-test('the end line says the true number of closed colours, in words', () => {
-  assert.equal(endLine(overWith('sets', [0, 3])), 'Two colours are locked: red and blue.');
-  assert.equal(endLine(overWith('sets', [0, 1, 3])), 'Three colours are locked: red, yellow and blue.');
-  assert.equal(endLine(overWith('sets', [0, 1, 2, 3])), 'Four colours are locked: red, yellow, green and blue.');
+test('the end line says the true number of closed colors, in words', () => {
+  assert.equal(endLine(overWith('sets', [0, 3])), 'Two colors are locked: red and blue.');
+  assert.equal(endLine(overWith('sets', [0, 1, 3])), 'Three colors are locked: red, yellow and blue.');
+  assert.equal(endLine(overWith('sets', [0, 1, 2, 3])), 'Four colors are locked: red, yellow, green and blue.');
   const g = overWith('sets', []);
   g.players[1].penalties = 4;
   assert.equal(endLine(g), 'Ben took a fourth penalty.');
@@ -53,12 +53,12 @@ test('every board has rules text from its data, and the numbers in it follow the
   assert.match(boardRules(boardOf('fifth')).join(' '), /Purple is crossed in any order.*Purple has no die.*Purple has no lock/);
   assert.match(boardRules(boardOf('bonus')).join(' '), /Starred cells: red, yellow, green and blue on their third and fourth cells\./);
   assert.match(sheetRules(boardOf('bonus'))[2], /six crosses/);
-  assert.match(boardRules(boardOf('sets')).join(' '), /crossed the same number in every colour lane, that number is a set\. Each set scores 8 points at the end/);
-  assert.match(scoringRules(boardOf('risky')).join(' '), /1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78\. .*minus 5.*fourth penalty or two colours are locked/);
+  assert.match(boardRules(boardOf('sets')).join(' '), /crossed the same number in every color lane, that number is a set\. Each set scores 8 points at the end/);
+  assert.match(scoringRules(boardOf('risky')).join(' '), /1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78\. .*minus 5.*fourth penalty or two colors are locked/);
   // A retuned board reads right with no wording change.
   const b = { ...boardOf('risky'), marksBeforeLast: 4, maxPenalties: 3, locksToEnd: 3 };
   assert.match(sheetRules(b)[2], /four crosses/);
-  assert.match(scoringRules(b)[2], /third penalty or three colours are locked/);
+  assert.match(scoringRules(b)[2], /third penalty or three colors are locked/);
 });
 
 test('lane tags come from the lane data and show risky progress', () => {
