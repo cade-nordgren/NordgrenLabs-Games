@@ -59,6 +59,10 @@ export const BOARDS = [
   // No doubling: every doubling version caused blowouts.
   board('risky', 'Risky lane', 'Blue scores only if you reach six crosses.',
     classic().map(l => l.id === 'blue' ? { ...l, risky: { min: 6, mult: 1, fail: 0 } } : l)),
+  // Red runs 4 to 10, the 10 its lock: still five crosses before it, so it locks sooner and scores at most 36.
+  board('sprint', 'Sprint', 'Red is a short lane: quick to lock, worth less.',
+    classic().map(l => l.id === 'red' ? { ...l, nums: [4, 5, 6, 7, 8, 9, 10] } : l),
+    { rules: ['Red has no 2, 3, 11 or 12: its 10 is the lock, so red can close sooner, but it holds at most eight crosses.'] }),
 ];
 
 export const boardOf = id => BOARDS.find(b => b.id === id) ?? null;

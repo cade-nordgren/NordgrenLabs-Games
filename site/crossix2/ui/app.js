@@ -309,7 +309,8 @@ function miniLanes(b) {
   b.lanes.forEach((ln, l) => {
     const row = el('i', ln.risky ? 'risky' : '');
     row.style.setProperty('--lane', laneColour(ln, l));
-    row.style.gridTemplateColumns = `repeat(${ln.nums.length}, minmax(0, 1fr))`;
+    shortLane(row, b, ln);
+    row.style.gridTemplateColumns = ln.lock ? `repeat(${ln.nums.length - 1}, minmax(0, 1fr)) minmax(0, 1.8fr)` : `repeat(${ln.nums.length}, minmax(0, 1fr))`;
     row.append(...ln.nums.map((_, i) => el('b', ln.stars.includes(i) ? 's' : ln.lock && i === ln.nums.length - 1 ? 'k' : '')));
     box.append(row);
   });
@@ -534,6 +535,7 @@ function buildSheet(b) {
     // Plain cells share the width; the last number with its lock gets a wider cell (crossing it counts twice).
     const n = ln.nums.length;
     row.style.gridTemplateColumns = ln.lock ? `repeat(${n - 1}, minmax(0, 1fr)) minmax(0, 1.8fr)` : `repeat(${n}, minmax(0, 1fr))`;
+    shortLane(row, b, ln);
     row.setAttribute('role', 'group');
     tag.hidden = true;
     tag.setAttribute('aria-hidden', 'true'); // its words are in the lane's label
@@ -585,6 +587,12 @@ function buildSheet(b) {
   $('dice').style.setProperty('--n', dieEls.length);
 }
 const dieValue = (dice, d, k) => k < 2 ? dice.w[k] : dice.c[d.lane];
+// A lane with a lock and fewer numbers than the board's longest (Sprint's red) is drawn short: same cells, lock aligned.
+function shortLane(row, b, ln) {
+  const m = Math.max(...b.lanes.map(x => x.nums.length)), on = ln.lock && ln.nums.length < m;
+  row.classList.toggle('short', on);
+  if (on) { row.style.setProperty('--n', ln.nums.length); row.style.setProperty('--m', m); }
+}
 
 // ---- Taps on the sheet.
 // A free cross can be taken now on this sheet: physical any time; digital in the bonus phase; online on your own sheet.

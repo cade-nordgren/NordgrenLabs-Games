@@ -423,10 +423,10 @@ test('standings rank by total, ties share a rank', () => {
 // ---------------------------------------------------------------- the boards as data
 
 test('every board is well formed, and the tuned numbers are exact', () => {
-  assert.deepEqual(BOARDS.map(b => b.id), ['classic', 'scrambled', 'bonus', 'fifth', 'risky']);
+  assert.deepEqual(BOARDS.map(b => b.id), ['classic', 'scrambled', 'bonus', 'fifth', 'risky', 'sprint']);
   for (const b of BOARDS) {
     for (const ln of b.lanes) {
-      if (ln.lock) {
+      if (ln.lock && !(b.id === 'sprint' && ln.id === 'red')) { // Sprint's red is the one short lane
         assert.deepEqual([...ln.nums].sort((x, y) => x - y), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], `${b.id} ${ln.id}`);
         assert.ok([2, 12].includes(ln.nums.at(-1)), `${b.id} ${ln.id}: the lock is a 2 or a 12`);
       }
@@ -441,6 +441,7 @@ test('every board is well formed, and the tuned numbers are exact', () => {
   const p = boardOf('fifth').lanes[P5];
   assert.deepEqual([p.id, p.nums, p.die, p.lock, p.anyOrder], ['purple', [2, 3, 6, 7, 9, 11, 12], false, false, true]);
   assert.deepEqual(boardOf('risky').lanes.map(l => l.risky), [null, null, null, { min: 6, mult: 1, fail: 0 }]);
+  assert.deepEqual(boardOf('sprint').lanes.map(l => l.nums.join(' ')), ['4 5 6 7 8 9 10', LANES[Y].nums.join(' '), LANES[G].nums.join(' '), LANES[B].nums.join(' ')]);
   assert.equal(boardOf('nope'), null);
   assert.throws(() => newGame({ board: 'nope', mode: 'digital', names: ['A'], seed: 1 }));
 });
@@ -709,6 +710,40 @@ test('risky lane: its usual points at the threshold (the lock counts), nothing b
   g = marks(g, 0, B, [0, 1, 2, 3, 4]);
   g = marks(g, 1, B, [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(standings(RI, g.players).map(r => [r.i, r.total]), [[1, 21], [0, 0]]);
+});
+
+// ---------------------------------------------------------------- Sprint
+
+const SP = boardOf('sprint');
+
+test('sprint: red is seven cells, 4 to 10; its 10 is the lock after five crosses, and the lane scores as usual', () => {
+  assert.equal(SP.lanes[R].nums.length, 7);
+  assert.equal(SP.marksBeforeLast, 5);
+  let p = phys(['Ana', 'Ben'], 'sprint');
+  p = marks(p, 0, R, [0, 1, 2, 3]);
+  no(p, { type: 'mark', player: 0, lane: R, index: 6 }, 'four crosses: no lock');
+  no(p, { type: 'mark', player: 0, lane: R, index: 7 }, 'there is no eighth cell');
+  p = marks(p, 0, R, [5, 6]);
+  assert.ok(p.players[0].locks[R] && p.closed[R]);
+  assert.equal(score(SP, p.players[0]).lanes[R], POINTS[7], 'six numbers and the lock');
+  no(p, { type: 'mark', player: 1, lane: R, index: 0 }, 'closed for everyone');
+  // Digital: a white 2 or 12 has no red cell; a white 10 is the lock, refused before five crosses.
+  let g = rolled(dig(['Ana', 'Ben'], 'sprint'), [1, 1], [1, 1, 1, 1]);
+  assert.ok(SP.lanes[R].nums.every((_, i) => cellChoice(g, 0, R, i).state === 'none'));
+  g = rolled(dig(['Ana', 'Ben'], 'sprint'), [4, 6], [1, 1, 1, 1]);
+  assert.equal(cellChoice(g, 0, R, 6).state, 'none', 'red 10 is the lock: not yet');
+  assert.equal(cellChoice(g, 0, Y, 8).state, 'legal', 'yellow 10 is a plain cell');
+  g.players[0].marks[R] = [0, 1, 2, 3, 4];
+  assert.equal(cellChoice(g, 0, R, 6).state, 'legal');
+  g = act(g, tap(g, 0, R, 10, SP));
+  g = act(act(g, done(0)), done(1));
+  assert.ok(g.closed[R] && g.players[0].locks[R]);
+  const bad = structuredClone(g); bad.players[1].marks[R] = [7];
+  assert.equal(validState(bad), false, 'a mark past red\'s seventh cell');
+  const view = sheetView(g, 0)[R];
+  assert.deepEqual([view.cells.length, view.cells[6].lock, view.cells[6].value], [7, true, 10]);
+  const { g: end } = playDigital('sprint', 3, 7);
+  assert.ok(validState(end) && endReason(end));
 });
 
 // ---------------------------------------------------------------- the page's sheet view

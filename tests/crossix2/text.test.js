@@ -35,6 +35,7 @@ test('every board has rules text from its data, and the numbers in it follow the
   }
   assert.match(sheetRules(boardOf('classic'))[0], /red and yellow run 2 to 12; green and blue run 12 to 2/);
   assert.match(sheetRules(boardOf('classic'))[2], /five crosses/);
+  assert.match(sheetRules(boardOf('sprint'))[0], /Four lanes: red runs 4 to 10; yellow runs 2 to 12; green and blue run 12 to 2\./);
   assert.deepEqual(boardRules(boardOf('classic')), []);
   assert.match(boardRules(boardOf('risky')).join(' '), /Blue scores only if you reach 6 crosses \(the lock counts\)\. With fewer it scores nothing\./);
   assert.match(boardRules({ ...boardOf('risky'), lanes: [{ ...boardOf('risky').lanes[3], risky: { min: 6, mult: 2, fail: 0 } }] }).join(' '),

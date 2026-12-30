@@ -56,7 +56,7 @@ three bonus flags boolean; when any lane can lock, at least `locksToEnd` lanes c
 to 12, no lock on an any-order lane, stars on real cells and never the lock, `risky` with integer `min` 1 to 12 and
 numeric `mult` and `fail`.
 
-The five boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
+The boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
 
 | id | name | what differs from Classic |
 |---|---|---|
@@ -65,6 +65,7 @@ The five boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
 | `bonus` | Bonus squares | stars on cells 2 and 3 (the 3rd and 4th) of every lane; `marksBeforeLast: 6`; `bonus` as the defaults above |
 | `fifth` | Fifth lane | a fifth lane `purple`, nums 2 3 6 7 9 11 12, `die: false, lock: false, anyOrder: true` |
 | `risky` | Risky lane | blue `risky: { min: 6, mult: 1, fail: 0 }`: its usual points with 6 or more crosses, nothing with fewer |
+| `sprint` | Sprint | red is a short lane: nums 4 to 10 (seven cells, the 10 its lock, still five crosses before it); the page draws it at the others' cell size, right-aligned so the locks line up |
 
 Other exports: `MAX_PLAYERS` 5 (one device), `MAX_ONLINE` 8, `MAX_LANES` 6, `POINTS` (0 to 12 crosses), `points(n)` and
 `triangular(n)` (n(n+1)/2, for any count), and the lane rules every check goes through: `lastIndex(ln)`,
@@ -76,7 +77,7 @@ Other exports: `MAX_PLAYERS` 5 (one device), `MAX_ONLINE` 8, `MAX_LANES` 6, `POI
 Plain JSON, the Crossix state plus `board`, and two fields per sheet:
 
 ```
-{ v: 1, board: 'classic' | 'scrambled' | 'bonus' | 'fifth' | 'risky', mode: 'physical' | 'digital', seed, rng,
+{ v: 1, board: 'classic' | 'scrambled' | 'bonus' | 'fifth' | 'risky' | 'sprint', mode: 'physical' | 'digital', seed, rng,
   first, rolls?,                                  // who goes first, as Crossix (rolls missing: no roll was made)
   status: 'playing' | 'over',
   players: [{ name, marks: [[i...] per lane], locks: [bool per lane], penalties,

@@ -95,6 +95,7 @@ div.bd { background: var(--solid); }
 .bd span { display: block; font-size: 14px; line-height: 1.3; color: var(--ink2); }
 .mini { display: grid; gap: 3px; }
 .mini i { display: grid; gap: 1px; height: 8px; padding: 1px; border-radius: 3px; background: var(--lane); }
+.mini i.short { justify-self: end; width: calc(100% * (var(--n) + .8) / (var(--m) + .8)); }
 .mini i.risky { background: repeating-linear-gradient(-45deg, var(--lane) 0 4px, color-mix(in srgb, var(--lane) 55%, #000) 4px 8px); }
 .mini b { border-radius: 1px; background: rgb(255 255 255 / .86); }
 .mini b.s { background: var(--free); }
@@ -229,8 +230,11 @@ div.bd { background: var(--solid); }
    each lane's own cell count (set inline), so any board draws with no per-board CSS. */
 /* The lanes reach 6px into the side gutters so each cell gets about 27px at 375px wide. */
 .lanes { --rows: 4; display: grid; gap: 7px; margin: 0 -6px; }
-.lane { --lane: var(--red); position: relative; display: grid; gap: 2px; padding: 3px; border-radius: 13px; background: var(--lane);
+.lane { --lane: var(--red); --g: 2px; --p: 3px; position: relative; display: grid; gap: var(--g); padding: var(--p); border-radius: 13px; background: var(--lane);
   box-shadow: inset 0 -2px 0 rgb(0 0 0 / .14); }
+/* A short lane (a lock and fewer numbers than the longest, --n of --m) keeps the others' cell size and sits at the
+   right, so its lock lines up under theirs. */
+.lane.short { justify-self: end; width: calc(2 * var(--p) + (var(--n) + .8) * (100% - 2 * var(--p) - (var(--m) - 1) * var(--g)) / (var(--m) + .8) + (var(--n) - 1) * var(--g)); }
 /* The lanes share what the screen has left under the tray, chips and score card (--chrome, measured with digital
    dice and chips), so four to six lanes fit one upright screen without scrolling: 50px cells when there is room. */
 .lanes { --chrome: 532px; }
@@ -394,7 +398,7 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
 @media (min-width: 700px) {
   .app { max-width: 720px; }
   .lanes .cell { height: 62px; border-radius: 10px; font-size: 26px; }
-  .lane { gap: 5px; padding: 6px; border-radius: 16px; }
+  .lane { --g: 5px; --p: 6px; border-radius: 16px; }
   .lanes { margin: 0; }
   #dice { --h: 24px; justify-content: center; gap: 20px; }
   #tray.compact #dice { --h: 16px; }
