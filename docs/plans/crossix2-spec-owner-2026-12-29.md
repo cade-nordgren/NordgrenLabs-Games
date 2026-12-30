@@ -1,7 +1,11 @@
 # Crossix II: the owner's words, and what was decided without them
 
 Branch `crossix2`, worktree `C:/Projects/NordgrenLabs-Games-crossix2`, game folder `site/crossix2/`. Built overnight
-2026-12-29 to 2026-12-30 while the owner slept. Nothing is merged, pushed or deployed.
+2026-12-29 to 2026-12-30 while the owner slept.
+
+**Shipped 2026-12-30** on the owner's "Ship it": main `08441e0`, release `11de8fe`, live version `0ca56d7c` (previous
+`3675281b`), caches `crossix2-v1` and `crossix-v9` (the original's lock-count fix went with it). Player-facing text
+uses the spelling color, the owner's rule from main. Not verified: real phones, signed-in live play, offline install.
 
 Playable prototype (private): https://claude.ai/artifact/E7tnMp6EcjAuYXAZk9ak33 (source
 `C:\Users\cades\Projects\artifacts\crossix-boards\`). Design sheet (private):
