@@ -1,7 +1,8 @@
 // The whole game as a serialisable reducer: reduce(state, action) returns a new state, or the same state object when
 // the action is not legal now. State is plain JSON, so it can be autosaved, undone by snapshot, or sent over a wire.
-// The board is carried by id (g.board) and fixed for the game; every rule comes from its definition in boards.js.
-import { boardOf, MAX_ONLINE, emptySheet, isLockCell, laneCloses, takesColour, isStar, lastIndex } from './boards.js';
+// The board is carried by id (g.board), with its board code on a shuffled board (g.code), and fixed for the game;
+// every rule comes from its definition in boards.js (boardFor).
+import { BOARDS, boardOf, boardFor, isCode, codeFrom, MAX_ONLINE, emptySheet, isLockCell, laneCloses, takesColour, isStar, lastIndex } from './boards.js';
 import { canMark, applyPicks, noPicks, canEnd, cellChoice, bonusTargets } from './moves.js';
 
 // Seeded PRNG (mulberry32) kept in state, so undo then roll again gives the same dice: no fishing for a better roll.
@@ -33,11 +34,14 @@ export function rollOff(n, die) {
 }
 
 // first: the player who won the roll for first player (rolls); play goes round in seating order from them.
-export function newGame({ board = 'classic', mode, names, seed, first = 0, rolls = [] }) {
+// code: a shuffled board's board code (boards.js); without one it comes from the seed, leaving the dice as they are.
+export function newGame({ board = BOARDS[0].id, mode, names, seed, first = 0, rolls = [], code }) {
   const b = boardOf(board);
   if (!b) throw new Error(`no such board: ${board}`);
+  if (code !== undefined && !isCode(code)) throw new Error(`not a board code: ${code}`);
   return {
     v: 1, board, mode, seed: seed | 0, rng: seed | 0, first,
+    ...(b.shuffle && { code: code ?? codeFrom(seed | 0) }),
     ...(rolls.length && { rolls }),
     players: names.map(name => emptySheet(b, name)),
     closed: b.lanes.map(() => false),
@@ -53,7 +57,7 @@ export const closedLanes = g => g.closed.flatMap((c, l) => c ? [l] : []);
 const pendingFree = g => g.players.some(p => p.bonus.length);
 
 export function endReason(g) {
-  const b = boardOf(g.board);
+  const b = boardFor(g);
   return g.players.some(p => p.penalties >= b.maxPenalties) ? 'penalties'
     : closedLanes(g).length >= b.locksToEnd ? 'locks' : null;
 }
@@ -85,7 +89,7 @@ function mark(g, b, p, l, i, free = false) {
 const isLane = (b, l) => Number.isInteger(l) && l >= 0 && l < b.lanes.length;
 
 function step(g, a) {
-  const t = g.turn, b = boardOf(g.board);
+  const t = g.turn, b = boardFor(g);
   switch (a?.type) {
     case 'mark': { // physical: any player, any legal cell
       if (g.mode !== 'physical' || !g.players[a.player] || !canMark(b, g.players[a.player], g.closed, a.lane, a.index)) return false;
@@ -175,7 +179,7 @@ function step(g, a) {
 // the active player's ticked penalty counts, stars crossed earn free crosses (the bonus phase), then the end check,
 // then the next player's roll.
 export function resolve(g) {
-  const t = g.turn, b = boardOf(g.board), locked = new Set();
+  const t = g.turn, b = boardFor(g), locked = new Set();
   g.players.forEach((p, i) => {
     const r = applyPicks(b, p, g.closed, t.dice, t.picks[i]);
     if (!r) return; // cannot happen for a validated state; never mark anything illegal
@@ -231,8 +235,9 @@ function okLane(b, g, p, l) {
 export function validState(g) {
   try {
     if (!g || typeof g !== 'object' || g.v !== 1 || (g.mode !== 'physical' && g.mode !== 'digital')) return false;
-    const b = typeof g.board === 'string' && boardOf(g.board);
-    if (!b) return false;
+    const listed = typeof g.board === 'string' && boardOf(g.board);
+    if (!listed || (listed.shuffle ? !isCode(g.code) : g.code !== undefined)) return false; // a code exactly on a shuffled board
+    const b = boardFor(g);
     const L = b.lanes.length, stars = b.lanes.reduce((a, ln) => a + ln.stars.length, 0);
     if (!Number.isInteger(g.seed) || !Number.isInteger(g.rng) || !['playing', 'over'].includes(g.status)) return false;
     if (!Array.isArray(g.players) || g.players.length < 1 || g.players.length > MAX_ONLINE || !isBools(g.closed, L)) return false;

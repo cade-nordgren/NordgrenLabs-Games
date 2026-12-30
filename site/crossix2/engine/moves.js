@@ -1,8 +1,9 @@
 // Which cells may be marked, on any board. Ordered lanes are marked left to right only (anything left of the newest
 // mark is gone for good); an any-order lane takes each of its numbers once, in any order.
-import { boardOf, lastIndex, isLockCell, takesColour, isStar, crosses, setsOf } from './boards.js';
+import { boardFor, cellHas, lastIndex, isLockCell, takesColour, isStar, crosses, setsOf } from './boards.js';
 
-export const indexOf = (b, l, value) => b.lanes[l] ? b.lanes[l].nums.indexOf(value) : -1;
+// The cell of lane l that holds value (a shared box holds two), or -1.
+export const indexOf = (b, l, value) => b.lanes[l] ? b.lanes[l].nums.findIndex(v => cellHas(v, value)) : -1;
 const newest = (sheet, l) => sheet.marks[l].length ? sheet.marks[l][sheet.marks[l].length - 1] : -1;
 // A lock needs marksBeforeLast crosses in its lane first.
 export const lockReady = (b, sheet, l) => sheet.marks[l].length >= b.marksBeforeLast;
@@ -53,7 +54,7 @@ export function applyPicks(b, sheet, closed, dice, pick) {
 // Every pick player p could make now, as the whole pick it would leave: [{ lane, index, kind, pick }].
 // A cell already picked is not listed (tapping it again takes the pick back).
 export function pickOptions(g, p) {
-  const t = g.turn, b = boardOf(g.board);
+  const t = g.turn, b = boardFor(g);
   if (t?.phase !== 'choose' || t.done[p]) return [];
   const cur = t.picks[p], out = [];
   const tryPick = (kind, lane, value, pick) => {
@@ -90,7 +91,7 @@ const countPicks = pick => (pick.white != null ? 1 : 0) + (pick.colour ? 1 : 0);
 //         keeping as many picks as possible (white first on a tie)
 //   none  not legal even alone
 export function cellChoice(g, p, lane, index) {
-  const t = g.turn, none = { state: 'none', pick: null }, b = boardOf(g.board);
+  const t = g.turn, none = { state: 'none', pick: null }, b = boardFor(g);
   if (t?.phase !== 'choose' || t.done[p] || !g.players[p] || !isLane(b, lane)) return none;
   const cur = t.picks[p], sheet = g.players[p], ok = k => !!applyPicks(b, sheet, g.closed, t.dice, k);
   const mine = pickedCells(b, t.dice, cur).find(c => c.lane === lane && c.index === index);
@@ -123,14 +124,14 @@ export function freeTargets(b, closed, sheet, from) {
 // The targets for player p's oldest free cross, or [] when they have none.
 export const bonusTargets = (g, p) => {
   const s = g.players[p];
-  return s?.bonus?.length ? freeTargets(boardOf(g.board), g.closed, s, s.bonus[0]) : [];
+  return s?.bonus?.length ? freeTargets(boardFor(g), g.closed, s, s.bonus[0]) : [];
 };
 
 // A sets board's progress for player p, one entry per number (ascending), or null on other boards:
 //   { value, lanes (the lanes with a die), have: [crossed, per one of those lanes], done (a set), dead (a lane has skipped it or closed
 //   without it, so it can never be a set) }
 export function setsView(g, p) {
-  const b = boardOf(g.board), s = g.players[p];
+  const b = boardFor(g), s = g.players[p];
   if (!b.sets) return null;
   const dice = b.lanes.flatMap((ln, l) => takesColour(ln) ? [l] : []), done = setsOf(b, s);
   return [...b.lanes[dice[0]].nums].sort((x, y) => x - y).map(value => {
@@ -147,7 +148,7 @@ export function setsView(g, p) {
 // lockNeed: crosses still needed before the lock may be taken (0 when it may). A risky lane's risky is its { min,
 // mult, fail }.
 export function sheetView(g, p) {
-  const b = boardOf(g.board), s = g.players[p], t = g.turn;
+  const b = boardFor(g), s = g.players[p], t = g.turn;
   const choosing = t?.phase === 'choose' && !t.done[p];
   const picks = t?.phase === 'choose' ? pickedCells(b, t.dice, t.picks[p]) : [];
   const targets = bonusTargets(g, p);

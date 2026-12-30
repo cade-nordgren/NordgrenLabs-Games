@@ -32,6 +32,8 @@ const RULES = {
 };
 
 // The small rules a lane is made of. Every rule check in the engine goes through one of these.
+// A cell holds one number, or an array of numbers (a shared box: crossed by any one of them, once).
+export const cellHas = (v, n) => Array.isArray(v) ? v.includes(n) : v === n;
 export const lastIndex = ln => ln.nums.length - 1;
 export const isLockCell = (ln, i) => ln.lock && i === lastIndex(ln);
 export const laneCloses = ln => ln.lock; // only a lock closes a lane, and only a closed lane ends the game
@@ -42,40 +44,78 @@ const lane = (id, name, nums, x = {}) => ({ id, name, nums, ...LANE, ...x });
 const classic = () => [lane('red', 'Red', UP), lane('yellow', 'Yellow', UP), lane('green', 'Green', DOWN), lane('blue', 'Blue', DOWN)];
 const board = (id, name, blurb, lanes, x = {}) => deepFreeze(checkBoard({ id, name, blurb, ...RULES, ...x, bonus: { ...RULES.bonus, ...x.bonus }, lanes }));
 
-// The boards on offer, in menu order. Scrambled is the prototype's (artifacts/crossix-boards); the others' numbers come
-// from the overnight simulations (game length and blowouts near Classic's).
+// The boards on offer, in menu order (Classic is Crossix itself, so it is not on the list). The numbers come from the
+// overnight simulations and the owner's rulings.
+const SPRINT_UP = [[2, 3], [4, 5], 6, 7, 8, [9, 10], [11, 12]], SPRINT_DOWN = [[12, 11], [10, 9], 8, 7, 6, [5, 4], [3, 2]];
 export const BOARDS = [
-  board('classic', 'Classic', 'The original sheet.', classic()),
-  // The last cell of a lane is always its lock, whatever number it holds.
-  board('scrambled', 'Scrambled', 'Each lane has its own mixed number order.', [
-    lane('red', 'Red', [12, 10, 3, 9, 7, 6, 2, 5, 8, 4, 11]),
-    lane('yellow', 'Yellow', [4, 7, 12, 6, 10, 5, 9, 3, 8, 11, 2]),
-    lane('green', 'Green', [4, 6, 7, 12, 8, 3, 9, 5, 10, 11, 2]),
-    lane('blue', 'Blue', [9, 3, 5, 4, 10, 7, 2, 6, 8, 11, 12]),
-  ], { rules: ['The last number of each lane is its lock: red 11, yellow 2, green 2 and blue 12.', 'A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
-  board('switchback', 'Switchback', 'Lanes jump between low and high numbers. Rare numbers come first.', [
-    lane('red', 'Red', [2, 11, 3, 4, 10, 9, 5, 6, 8, 7, 12]),
-    lane('yellow', 'Yellow', [2, 9, 3, 4, 10, 11, 5, 6, 8, 7, 12]),
-    lane('green', 'Green', [11, 12, 5, 10, 4, 9, 8, 3, 6, 7, 2]),
-    lane('blue', 'Blue', [12, 11, 3, 10, 4, 9, 5, 8, 6, 7, 2]),
-  ], { rules: ['The common numbers, 6, 7 and 8, sit near the end of every lane, so crossing early costs more skips.'] }),
+  // shuffle: every game gets its own lanes, each a random order of 2 to 12 (see boardFor). The lanes here only give
+  // the shape; the last cell is always the lock, whatever number it holds.
+  board('scrambled', 'Scrambled', 'Every lane is shuffled for each game. The last number is always the lock.', classic().map(l => ({ ...l, nums: UP })),
+    { shuffle: true, rules: ['A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
+  board('switchback', 'Switchback', 'Lanes jump between low and high numbers. Rare numbers come first, 6, 7 and 8 last.', [
+    lane('red', 'Red', [2, 11, 3, 10, 4, 9, 5, 8, 6, 7, 12]),
+    lane('yellow', 'Yellow', [2, 11, 3, 10, 4, 9, 5, 8, 6, 7, 12]),
+    lane('green', 'Green', [12, 3, 11, 4, 10, 5, 9, 6, 8, 7, 2]),
+    lane('blue', 'Blue', [12, 3, 11, 4, 10, 5, 9, 6, 8, 7, 2]),
+  ], { rules: ['The common numbers, 6, 7 and 8, are the last three before the lock in every lane, so crossing them early costs more skips.'] }),
   // Stars early in every lane, and a sixth cross before a lock, so free crosses do not cut the game short.
   board('bonus', 'Bonus squares', 'Cross a starred cell to earn a free cross elsewhere. Locks need six crosses.',
     classic().map(l => ({ ...l, stars: [2, 3] })), { marksBeforeLast: 6 }),
-  // Seven numbers, so purple earns its share of points without a die of its own.
-  board('fifth', 'Fifth lane', 'A purple lane of seven numbers, crossed in any order.',
-    [...classic(), lane('purple', 'Purple', [2, 3, 6, 7, 9, 11, 12], { die: false, lock: false, anyOrder: true })]),
+  // A full 2 to 12 purple lane, crossed in any order with the white sum only.
+  board('fifth', 'Fifth lane', 'A purple lane of 2 to 12, crossed in any order.',
+    [...classic(), lane('purple', 'Purple', UP, { die: false, lock: false, anyOrder: true })]),
   // No doubling: every doubling version caused blowouts.
   board('risky', 'Risky lane', 'Blue scores only if you reach six crosses.',
     classic().map(l => l.id === 'blue' ? { ...l, risky: { min: 6, mult: 1, fail: 0 } } : l)),
   board('sets', 'Sets', 'Cross a number in all four colours for 8 points.', classic(), { sets: { points: 8 } }),
-  // Red runs 4 to 10, the 10 its lock: still five crosses before it, so it locks sooner and scores at most 36.
-  board('sprint', 'Sprint', 'Red is a short lane: quick to lock, worth less.',
-    classic().map(l => l.id === 'red' ? { ...l, nums: [4, 5, 6, 7, 8, 9, 10] } : l),
-    { rules: ['Red has no 2, 3, 11 or 12: its 10 is the lock, so red can close sooner, but it holds at most eight crosses.'] }),
+  // Seven boxes a lane, some shared by two numbers; the last box is the lock. marksBeforeLast awaits the lock study.
+  board('sprint', 'Sprint', 'Seven boxes a lane. A box with two numbers takes either one.',
+    classic().map(l => ({ ...l, nums: l.id === 'red' || l.id === 'yellow' ? SPRINT_UP : SPRINT_DOWN })),
+    { marksBeforeLast: 4 }),
 ];
 
 export const boardOf = id => BOARDS.find(b => b.id === id) ?? null;
+
+// ---- Shuffled boards. A game on one carries a board code (g.code); its lanes are a pure function of the code, so
+// every phone with the same code has the same sheet. Five characters, none that look alike.
+export const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const isCode = c => typeof c === 'string' && c.length === 5 && [...c].every(x => CODE_CHARS.includes(x));
+// A typed code as the page reads it: spaces dropped, lower case allowed. null when it is not a code.
+export const readCode = s => { const c = String(s ?? '').replace(/\s/g, '').toUpperCase(); return isCode(c) ? c : null; };
+// mulberry32, as the reducer's dice; kept apart so the shuffle never touches g.rng.
+const prng = s => () => {
+  let t = s = (s + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ t >>> 15, t | 1);
+  t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+// A code from any 32-bit number (a page's random seed, or the server's own).
+export function codeFrom(n) {
+  const r = prng(n ^ 0x2545F491);
+  return Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(r() * CODE_CHARS.length)]).join('');
+}
+// One lane's numbers for a code: a uniform random order of its numbers (Fisher-Yates). The one place to add a
+// constraint later, such as which numbers may be a lock.
+function shuffleLane(nums, r) {
+  const a = [...nums];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const shuffled = new Map(); // code and board id to the board played, so every render gets the same frozen object
+// The board a game is played on: a shuffled board with its lanes for g.code, any other board as listed.
+export function boardFor(g) {
+  const b = boardOf(g.board);
+  if (!b?.shuffle) return b;
+  const key = `${b.id}:${g.code}`;
+  if (!shuffled.has(key)) {
+    let h = 0x811C9DC5; // FNV-1a of the code seeds the shuffle
+    for (const ch of String(g.code)) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+    const r = prng(h);
+    if (shuffled.size > 50) shuffled.clear();
+    shuffled.set(key, deepFreeze({ ...b, code: g.code, lanes: b.lanes.map(ln => ({ ...ln, nums: shuffleLane(ln.nums, r) })) }));
+  }
+  return shuffled.get(key);
+}
 
 function deepFreeze(o) {
   for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v);
@@ -94,11 +134,14 @@ export function checkBoard(b) {
   if (b.sets != null) {
     const dice = b.lanes.filter(takesColour), key = ln => [...ln.nums].sort((x, y) => x - y).join();
     if (!b.sets || !int(b.sets.points, 1, 100) || !dice.length || !dice.every(ln => key(ln) === key(dice[0]))) fail('sets: { points }, and every lane with a die holds the same numbers');
+    if (b.lanes.some(ln => ln.nums.some(Array.isArray))) fail('sets: one number a cell'); // setsOf and setsView read cells as numbers
   }
+  if (b.shuffle !== undefined && typeof b.shuffle !== 'boolean') fail('shuffle: true or false');
   for (const ln of b.lanes) {
-    const n = ln.nums;
-    if (typeof ln.id !== 'string' || !Array.isArray(n) || n.length < 2 || n.length > 11) fail(`${ln.id}: 2 to 11 numbers`);
-    if (!n.every(v => int(v, 2, 12)) || new Set(n).size !== n.length) fail(`${ln.id}: numbers 2 to 12, each once`);
+    const n = ln.nums, all = Array.isArray(n) ? n.flat() : [];
+    if (typeof ln.id !== 'string' || !Array.isArray(n) || n.length < 2 || n.length > 11) fail(`${ln.id}: 2 to 11 cells`);
+    if (!n.every(v => int(v, 2, 12) || (Array.isArray(v) && v.length >= 2 && v.every(x => int(x, 2, 12))))) fail(`${ln.id}: a cell is a number 2 to 12, or an array of them`);
+    if (new Set(all).size !== all.length) fail(`${ln.id}: each number once in a lane`);
     if (ln.anyOrder && ln.lock) fail(`${ln.id}: an any-order lane has no lock`);
     if (!Array.isArray(ln.stars) || !ln.stars.every(i => int(i, 0, n.length - 1) && !isLockCell(ln, i))) fail(`${ln.id}: stars on cells, never the lock`);
     if (ln.risky && !(int(ln.risky.min, 1, 12) && typeof ln.risky.mult === 'number' && typeof ln.risky.fail === 'number')) fail(`${ln.id}: risky { min, mult, fail }`);

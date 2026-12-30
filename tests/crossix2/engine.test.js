@@ -1,15 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARDS, boardOf, POINTS, triangular, score, standings, emptySheet, checkBoard, laneScore, lastIndex, setsOf } from '../../site/crossix2/engine/boards.js';
+import { BOARDS, boardOf, boardFor, codeFrom, readCode, POINTS, triangular, score, standings, emptySheet, checkBoard, laneScore, lastIndex, setsOf } from '../../site/crossix2/engine/boards.js';
 import { canMark, isSkipped, pickOptions, cellChoice, indexOf as idx, freeTargets, bonusTargets, sheetView, setsView, noPicks, canEnd } from '../../site/crossix2/engine/moves.js';
 import { newGame, reduce, validState, endReason, closedLanes, rollers, rollWinner, rollOff } from '../../site/crossix2/engine/reducer.js';
 import { record, undo, cleanHist } from '../../site/crossix2/engine/history.js';
 
-const CL = boardOf('classic'), LANES = CL.lanes, LAST = 10;
+// Crossix's own sheet is not on the list (Crossix covers it); Sets has its lanes and rules, plus set points at the end.
+const CL = boardOf('sets'), LANES = CL.lanes, LAST = 10;
 const indexOf = (l, v) => idx(CL, l, v);
 const R = 0, Y = 1, G = 2, B = 3, P5 = 4;
-const phys = (names = ['Ana'], board = 'classic') => newGame({ board, mode: 'physical', names, seed: 1 });
-const dig = (names = ['Ana', 'Ben'], board = 'classic') => newGame({ board, mode: 'digital', names, seed: 7 });
+const phys = (names = ['Ana'], board = 'sets') => newGame({ board, mode: 'physical', names, seed: 1 });
+const dig = (names = ['Ana', 'Ben'], board = 'sets') => newGame({ board, mode: 'digital', names, seed: 7 });
 // Rolls, then replaces the dice with known values (the reducer treats state as data).
 const rolled = (g, w, c) => {
   const n = reduce(g, { type: 'roll' });
@@ -21,10 +22,10 @@ const act = (g, a) => { const n = reduce(g, a); assert.notEqual(n, g, `rejected:
 const no = (g, a, msg) => assert.equal(reduce(g, a), g, msg ?? `accepted: ${JSON.stringify(a)}`);
 const marks = (g, p, l, idxs) => idxs.reduce((s, index) => act(s, { type: 'mark', player: p, lane: l, index }), g);
 
-// ---------------------------------------------------------------- Classic: every Crossix engine test, ported
+// ---------------------------------------------------------------- Crossix's lanes: every Crossix engine test, ported
 
 test('lane sequences are exact', () => {
-  assert.equal(newGame({ mode: 'digital', names: ['A'], seed: 1 }).board, 'classic', 'Classic unless chosen');
+  assert.equal(newGame({ mode: 'digital', names: ['A'], seed: 1 }).board, 'scrambled', 'the first board unless chosen');
   assert.deepEqual(LANES.map(l => l.id), ['red', 'yellow', 'green', 'blue']);
   assert.deepEqual(LANES[R].nums, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   assert.deepEqual(LANES[Y].nums, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
@@ -111,7 +112,7 @@ test('dice are always 1..6 over many seeded rolls; closed colours roll no die', 
   assert.deepEqual(a.turn.dice, b.turn.dice, 'same seed, same dice');
 });
 
-test('Classic rolls the same dice as Crossix for the same seed', async () => {
+test('the dice match Crossix for the same seed (on the first board too: its board code never touches the dice)', async () => {
   const old = await import('../../site/crossix/engine/reducer.js');
   let a = old.newGame({ mode: 'digital', names: ['A', 'B'], seed: 99 }), b = newGame({ mode: 'digital', names: ['A', 'B'], seed: 99 });
   for (let k = 0; k < 50; k++) {
@@ -423,41 +424,41 @@ test('standings rank by total, ties share a rank', () => {
 // ---------------------------------------------------------------- the boards as data
 
 test('every board is well formed, and the tuned numbers are exact', () => {
-  assert.deepEqual(BOARDS.map(b => b.id), ['classic', 'scrambled', 'switchback', 'bonus', 'fifth', 'risky', 'sets', 'sprint']);
-  assert.deepEqual(BOARDS.map(b => b.sets), [null, null, null, null, null, null, { points: 8 }, null]);
+  assert.deepEqual(BOARDS.map(b => b.id), ['scrambled', 'switchback', 'bonus', 'fifth', 'risky', 'sets', 'sprint']);
+  assert.deepEqual(BOARDS.map(b => b.sets), [null, null, null, null, null, { points: 8 }, null]);
+  assert.deepEqual(BOARDS.map(b => !!b.shuffle), [true, false, false, false, false, false, false]);
   for (const b of BOARDS) {
-    for (const ln of b.lanes) {
-      if (ln.lock && !(b.id === 'sprint' && ln.id === 'red')) { // Sprint's red is the one short lane
-        assert.deepEqual([...ln.nums].sort((x, y) => x - y), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], `${b.id} ${ln.id}`);
-      }
-    }
+    for (const ln of b.lanes) assert.deepEqual(ln.nums.flat().sort((x, y) => x - y), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], `${b.id} ${ln.id}`);
     assert.ok(Object.isFrozen(b) && Object.isFrozen(b.lanes[0]) && Object.isFrozen(b.lanes[0].nums), 'boards cannot be changed by accident');
   }
-  const sc = boardOf('scrambled').lanes.map(l => l.nums.join(' '));
-  assert.deepEqual(sc, ['12 10 3 9 7 6 2 5 8 4 11', '4 7 12 6 10 5 9 3 8 11 2', '4 6 7 12 8 3 9 5 10 11 2', '9 3 5 4 10 7 2 6 8 11 12']);
   assert.deepEqual(boardOf('switchback').lanes.map(l => l.nums.join(' ')),
-    ['2 11 3 4 10 9 5 6 8 7 12', '2 9 3 4 10 11 5 6 8 7 12', '11 12 5 10 4 9 8 3 6 7 2', '12 11 3 10 4 9 5 8 6 7 2']);
+    ['2 11 3 10 4 9 5 8 6 7 12', '2 11 3 10 4 9 5 8 6 7 12', '12 3 11 4 10 5 9 6 8 7 2', '12 3 11 4 10 5 9 6 8 7 2']);
   assert.deepEqual(boardOf('bonus').lanes.map(l => l.stars), [[2, 3], [2, 3], [2, 3], [2, 3]]);
   assert.equal(boardOf('bonus').marksBeforeLast, 6);
   assert.deepEqual(boardOf('bonus').bonus, { target: 'next', sameLane: false, lock: false, chain: false });
   const p = boardOf('fifth').lanes[P5];
-  assert.deepEqual([p.id, p.nums, p.die, p.lock, p.anyOrder], ['purple', [2, 3, 6, 7, 9, 11, 12], false, false, true]);
+  assert.deepEqual([p.id, p.nums, p.die, p.lock, p.anyOrder], ['purple', [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], false, false, true]);
   assert.deepEqual(boardOf('risky').lanes.map(l => l.risky), [null, null, null, { min: 6, mult: 1, fail: 0 }]);
-  assert.deepEqual(boardOf('sprint').lanes.map(l => l.nums.join(' ')), ['4 5 6 7 8 9 10', LANES[Y].nums.join(' '), LANES[G].nums.join(' '), LANES[B].nums.join(' ')]);
+  const up = [[2, 3], [4, 5], 6, 7, 8, [9, 10], [11, 12]], down = [[12, 11], [10, 9], 8, 7, 6, [5, 4], [3, 2]];
+  assert.deepEqual(boardOf('sprint').lanes.map(l => l.nums), [up, up, down, down]);
+  assert.equal(boardOf('sprint').marksBeforeLast, 4);
   assert.equal(boardOf('nope'), null);
   assert.throws(() => newGame({ board: 'nope', mode: 'digital', names: ['A'], seed: 1 }));
 });
 
+const lane0Of = (b, x) => ({ ...b, lanes: [{ ...b.lanes[0], ...x }, ...b.lanes.slice(1)] });
 test('checkBoard refuses a board that cannot be played', () => {
   const ok = { id: 't', marksBeforeLast: 5, maxPenalties: 4, penalty: 5, locksToEnd: 2, bonus: { target: 'next', sameLane: false, lock: false, chain: false },
     rules: [], lanes: CL.lanes.map(l => ({ ...l })) };
   assert.doesNotThrow(() => checkBoard(ok));
+  assert.doesNotThrow(() => checkBoard(lane0Of(ok, { nums: [[2, 3], 4, [5, 6, 7]] })), 'a shared box holds two numbers or more');
   assert.doesNotThrow(() => checkBoard({ ...ok, sets: { points: 8 } }));
   assert.doesNotThrow(() => checkBoard({ ...ok, sets: { points: 8 }, lanes: boardOf('fifth').lanes }), 'a lane with no die is left out of sets');
-  const lane0 = x => ({ ...ok, lanes: [{ ...ok.lanes[0], ...x }, ...ok.lanes.slice(1)] });
+  const lane0 = x => lane0Of(ok, x);
   for (const bad of [
     { ...ok, lanes: [] }, { ...ok, locksToEnd: 0 }, { ...ok, bonus: { ...ok.bonus, target: 'far' } },
     lane0({ nums: [2, 2, 3] }), lane0({ nums: [1, 2, 3] }), lane0({ anyOrder: true }), lane0({ stars: [10] }), lane0({ stars: [11] }),
+    lane0({ nums: [[2, 3], 3, 4] }), lane0({ nums: [[2], 3] }), lane0({ nums: [[2, 13], 3] }), { ...ok, shuffle: 'yes' },
     lane0({ risky: { min: 6 } }), { ...ok, sets: { points: 0 } }, { ...ok, sets: {} }, { ...ok, sets: { points: 8 }, lanes: boardOf('sprint').lanes },
     { ...ok, locksToEnd: 5 }, { ...ok, rules: undefined }, { ...ok, rules: ['ok', ''] }, { ...ok, rules: [3] },
   ]) assert.throws(() => checkBoard(bad), JSON.stringify(bad).slice(0, 60));
@@ -471,7 +472,7 @@ test('every board has a rules array of sentences for the rules sheet (empty when
 
 // Written from each board's data, so a retuned order needs no test edit here.
 for (const id of ['scrambled', 'switchback']) test(`${id}: the white sum lands on that lane's own cell, left to right in its order, the lock last`, () => {
-  const S = boardOf(id), red = S.lanes[R].nums, at = red.indexOf(2);
+  const S = boardFor(dig(['Ana', 'Ben'], id)), red = S.lanes[R].nums, at = red.indexOf(2);
   let g = rolled(dig(['Ana', 'Ben'], id), [1, 1], [1, 1, 1, 1]); // white 2
   assert.equal(state(g, 0, R, 2, S), at === lastIndex(S.lanes[R]) ? 'none' : 'legal');
   if (at < lastIndex(S.lanes[R])) {
@@ -485,7 +486,7 @@ for (const id of ['scrambled', 'switchback']) test(`${id}: the white sum lands o
   // Every lane's last cell is its lock, whatever its number: five crosses first, then it closes the lane.
   for (const [l, ln] of S.lanes.entries()) {
     const last = lastIndex(ln);
-    let p = phys(['Ana'], id);
+    let p = newGame({ board: id, mode: 'physical', names: ['Ana'], seed: 1, code: S.code });
     p = marks(p, 0, l, [0, 1, 2, 3]);
     no(p, { type: 'mark', player: 0, lane: l, index: last }, `${ln.id}: four crosses, no lock`);
     p = marks(p, 0, l, [7, last]);
@@ -498,6 +499,42 @@ for (const id of ['scrambled', 'switchback']) test(`${id}: the white sum lands o
   assert.ok(pickOptions(g, 0).some(o => o.kind === 'colour' && o.lane === R && o.index === 0));
   const { g: end } = playDigital(id, 3, 13);
   assert.ok(validState(end) && endReason(end));
+});
+
+test('scrambled: every game has its own lanes, fixed by its board code, so everyone in it plays the same', () => {
+  const lanesOf = code => boardFor({ board: 'scrambled', code }).lanes.map(l => l.nums);
+  assert.deepEqual(lanesOf('ABCDE'), lanesOf('ABCDE'), 'same code, same lanes');
+  assert.equal(boardFor({ board: 'scrambled', code: 'ABCDE' }), boardFor({ board: 'scrambled', code: 'ABCDE' }), 'one board object a code');
+  const codes = ['ABCDE', 'ABCDF', 'ZZZZZ', '23456', 'HJKMN'];
+  assert.equal(new Set(codes.map(c => JSON.stringify(lanesOf(c)))).size, codes.length, 'different codes, different lanes');
+  // Every lane is 2 to 12 in some order, its last cell the lock, and any number can end up the lock.
+  const locks = new Set();
+  for (let n = 0; n < 300; n++) {
+    for (const ln of boardFor({ board: 'scrambled', code: codeFrom(n) }).lanes) {
+      assert.deepEqual([...ln.nums].sort((x, y) => x - y), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      assert.ok(ln.lock);
+      locks.add(ln.nums.at(-1));
+    }
+  }
+  assert.equal(locks.size, 11);
+  // newGame: a code from the seed unless one is passed. The dice are the same whatever the code.
+  const opts = { board: 'scrambled', mode: 'digital', names: ['A', 'B'], seed: 9 };
+  const a = newGame(opts), b = newGame({ ...opts, code: 'ABCDE' }), plain = newGame({ ...opts, board: 'sets' });
+  assert.ok(readCode(a.code) === a.code && b.code === 'ABCDE' && a.code !== newGame({ ...opts, seed: 10 }).code);
+  assert.deepEqual([a.rng, b.rng], [9, 9]);
+  const roll = g => reduce(g, { type: 'roll' }).turn.dice;
+  assert.deepEqual(roll(a), roll(plain));
+  assert.deepEqual(roll(b), roll(plain));
+  assert.ok(!('code' in plain) && !('code' in newGame({ ...opts, board: 'switchback' })), 'only a shuffled board has a code');
+  assert.throws(() => newGame({ ...opts, code: 'abcde' }));
+  // A typed code: spaces and lower case are fine; look-alike characters are not in the alphabet.
+  assert.deepEqual(['ab cde', ' HJKMN ', 'abcd', 'ABCD0', 'ABCDI', 'ABCDEF', ''].map(readCode), ['ABCDE', 'HJKMN', null, null, null, null, null]);
+  // validState: the code's shape, and only on a shuffled board.
+  assert.ok(validState(a) && validState(JSON.parse(JSON.stringify(b))));
+  assert.deepEqual(boardFor(JSON.parse(JSON.stringify(b))).lanes, boardFor(b).lanes, 'a saved game reads back the same lanes');
+  for (const bad of [{ ...a, code: undefined }, { ...a, code: 'abcde' }, { ...a, code: 'ABCD' }, { ...a, code: 'ABCDO' }, { ...a, code: 12345 }, { ...plain, code: 'ABCDE' }]) {
+    assert.equal(validState(bad), false, JSON.stringify(bad.code));
+  }
 });
 
 // ---------------------------------------------------------------- Bonus squares
@@ -652,16 +689,16 @@ test('bonus: options as data: sameLane, target any, chain', () => {
 const FI = boardOf('fifth');
 
 test('fifth lane: white sum only, any order, each number once, no lock, never closes, same table', () => {
-  let g = rolled(dig(['Ana', 'Ben'], 'fifth'), [5, 6], [1, 1, 1, 1, null]); // white 11: purple's sixth cell
-  assert.equal(cellChoice(g, 0, P5, 5).state, 'legal');
-  assert.equal(cellChoice(g, 1, P5, 5).state, 'legal', 'anyone may use the white sum there');
+  let g = rolled(dig(['Ana', 'Ben'], 'fifth'), [5, 6], [1, 1, 1, 1, null]); // white 11: purple's tenth cell
+  assert.equal(cellChoice(g, 0, P5, 9).state, 'legal');
+  assert.equal(cellChoice(g, 1, P5, 9).state, 'legal', 'anyone may use the white sum there');
   g = act(g, W(1, P5));
   g = act(act(g, W(0, R)), done(0));
   g = act(g, done(1));
-  assert.deepEqual(g.players[1].marks[P5], [5]);
+  assert.deepEqual(g.players[1].marks[P5], [9]);
   // Any order: a 2 (index 0) after the 11.
   const s = g.players[1];
-  assert.ok(canMark(FI, s, g.closed, P5, 0) && !canMark(FI, s, g.closed, P5, 5));
+  assert.ok(canMark(FI, s, g.closed, P5, 0) && !canMark(FI, s, g.closed, P5, 9));
   assert.ok(!isSkipped(FI, s, P5, 0), 'nothing in purple is ever skipped');
   // Purple takes no colour die: a roll gives it none, and a colour pick there is refused.
   g = reduce(g, { type: 'roll' });
@@ -673,18 +710,18 @@ test('fifth lane: white sum only, any order, each number once, no lock, never cl
   assert.equal(validState(bad), false, 'purple never has a die');
   g = act(g, W(1, P5)); // white 2 in purple, left of the 11
   g = act(act(g, done(1)), done(0));
-  assert.deepEqual(g.players[1].marks[P5], [5, 0]);
-  // A white 8 has no purple cell.
-  g = rolled(g, [4, 4], [1, 1, 1, 1, null]);
-  assert.ok(FI.lanes[P5].nums.every((_, i) => cellChoice(g, 0, P5, i).state === 'none'));
+  assert.deepEqual(g.players[1].marks[P5], [9, 0]);
+  // A white 11 again: Ben has it, Ana does not.
+  g = rolled(g, [5, 6], [1, 1, 1, 1, null]);
+  assert.deepEqual([cellChoice(g, 0, P5, 9).state, cellChoice(g, 1, P5, 9).state], ['legal', 'none']);
   // Scoring and never closing.
   const t = emptySheet(FI, 'A');
-  t.marks[P5] = [0, 1, 2, 3, 4, 5, 6];
-  assert.equal(score(FI, t).lanes[P5], 28);
+  t.marks[P5] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  assert.equal(score(FI, t).lanes[P5], 66);
   assert.ok(!t.locks[P5]);
   let p = phys(['Ana'], 'fifth');
-  p = marks(p, 0, P5, [6, 0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(p.closed, [false, false, false, false, false], 'all seven crossed: still open');
+  p = marks(p, 0, P5, [10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(p.closed, [false, false, false, false, false], 'all eleven crossed: still open');
   no(p, { type: 'close', lane: P5 }, 'purple cannot be closed from elsewhere');
   const closedP = phys(['Ana'], 'fifth'); closedP.closed[P5] = true;
   assert.equal(validState(closedP), false, 'a closed purple is a tampered state');
@@ -705,7 +742,7 @@ test('risky lane: its usual points at the threshold (the lock counts), nothing b
   s.marks[B].push(5);
   sc = score(RI, s);
   assert.deepEqual([sc.lanes[B], sc.base[B], sc.risky[B]], [21, 21, true], 'six crosses: the usual points');
-  assert.equal(score(CL, s).lanes[B], 21, 'classic scores the same sheet 21');
+  assert.equal(score(CL, s).lanes[B], 21, 'a plain lane scores the same sheet 21');
   assert.deepEqual(sc.risky.slice(0, 3), [null, null, null], 'other lanes are plain');
   // Five numbers and the lock make six crosses.
   const k = emptySheet(RI, 'A');
@@ -740,8 +777,9 @@ test('sets: a number crossed in every colour is a set worth 8 at the end; none, 
   s.penalties = 1;
   sc = score(SE, s);
   assert.deepEqual([sc.sets, sc.setPoints, sc.total], [[3, 5, 7, 9], 32, 4 * 10 + 32 - 5]);
-  assert.deepEqual(setsOf(CL, s), [], 'other boards have no sets');
-  assert.deepEqual([score(CL, s).setPoints, score(CL, s).total], [0, 40 - 5]);
+  const BS = boardOf('bonus'); // Crossix's lanes, no sets
+  assert.deepEqual(setsOf(BS, s), [], 'other boards have no sets');
+  assert.deepEqual([score(BS, s).setPoints, score(BS, s).total], [0, 40 - 5]);
   // A lock counts once crossed: 2 is green's and blue's lock, 12 red's and yellow's.
   const k = crossed(SE, [[2, 3, 4, 5, 6, 7, 12], [2, 7], [11, 10, 9, 8, 7, 2], [12, 11, 10, 9, 8, 7, 2]]);
   k.locks = [true, false, true, true];
@@ -768,10 +806,10 @@ test('sets: the view shows each number\'s colours; a number skipped or in a clos
   v = setsView(g, 1);
   assert.ok(v.every(x => x.dead), 'Ben has no yellow crosses, and yellow is closed');
   assert.ok(!setsView(g, 0).find(x => x.value === 5).dead, 'a set stays a set');
-  assert.equal(setsView(phys(), 0), null, 'Classic has no sets');
+  assert.equal(setsView(phys(['Ana'], 'bonus'), 0), null, 'other boards have no sets');
 });
 
-test('sets: plays like Classic otherwise; tampered states are refused; a full bot game ends', () => {
+test('sets: plays like Crossix otherwise; tampered states are refused; a full bot game ends', () => {
   let g = rolled(dig(['Ana', 'Ben'], 'sets'), [3, 4], [1, 1, 1, 1]);
   assert.equal(g.turn.dice.c.length, 4);
   g = act(act(act(g, W(0, R)), done(0)), done(1));
@@ -792,32 +830,58 @@ test('sets: plays like Classic otherwise; tampered states are refused; a full bo
 
 const SP = boardOf('sprint');
 
-test('sprint: red is seven cells, 4 to 10; its 10 is the lock after five crosses, and the lane scores as usual', () => {
-  assert.equal(SP.lanes[R].nums.length, 7);
-  assert.equal(SP.marksBeforeLast, 5);
-  let p = phys(['Ana', 'Ben'], 'sprint');
-  p = marks(p, 0, R, [0, 1, 2, 3]);
-  no(p, { type: 'mark', player: 0, lane: R, index: 6 }, 'four crosses: no lock');
-  no(p, { type: 'mark', player: 0, lane: R, index: 7 }, 'there is no eighth cell');
-  p = marks(p, 0, R, [5, 6]);
-  assert.ok(p.players[0].locks[R] && p.closed[R]);
-  assert.equal(score(SP, p.players[0]).lanes[R], POINTS[7], 'six numbers and the lock');
-  no(p, { type: 'mark', player: 1, lane: R, index: 0 }, 'closed for everyone');
-  // Digital: a white 2 or 12 has no red cell; a white 10 is the lock, refused before five crosses.
-  let g = rolled(dig(['Ana', 'Ben'], 'sprint'), [1, 1], [1, 1, 1, 1]);
-  assert.ok(SP.lanes[R].nums.every((_, i) => cellChoice(g, 0, R, i).state === 'none'));
-  g = rolled(dig(['Ana', 'Ben'], 'sprint'), [4, 6], [1, 1, 1, 1]);
-  assert.equal(cellChoice(g, 0, R, 6).state, 'none', 'red 10 is the lock: not yet');
-  assert.equal(cellChoice(g, 0, Y, 8).state, 'legal', 'yellow 10 is a plain cell');
-  g.players[0].marks[R] = [0, 1, 2, 3, 4];
-  assert.equal(cellChoice(g, 0, R, 6).state, 'legal');
-  g = act(g, tap(g, 0, R, 10, SP));
-  g = act(act(g, done(0)), done(1));
-  assert.ok(g.closed[R] && g.players[0].locks[R]);
-  const bad = structuredClone(g); bad.players[1].marks[R] = [7];
-  assert.equal(validState(bad), false, 'a mark past red\'s seventh cell');
+test('sprint: seven boxes a lane; a box with two numbers is crossed by either number, once', () => {
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => idx(SP, R, v)), [0, 0, 1, 1, 2, 3, 4, 5, 5, 6, 6]);
+  assert.deepEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2].map(v => idx(SP, G, v)), [0, 0, 1, 1, 2, 3, 4, 5, 5, 6, 6]);
+  // A white 2 and a white 3 both cross red's first box.
+  for (const w of [[1, 1], [1, 2]]) assert.equal(cellChoice(rolled(dig(['Ana', 'Ben'], 'sprint'), w, [6, 6, 6, 6]), 1, R, 0).state, 'legal', `white ${w[0] + w[1]}`);
+  // Crossed once, the box is gone for its other number too.
+  no(marks(phys(['Ana'], 'sprint'), 0, R, [0]), { type: 'mark', player: 0, lane: R, index: 0 }, 'a box takes one cross');
+  let g = rolled(dig(['Ana', 'Ben'], 'sprint'), [1, 1], [6, 6, 6, 6]); // white 2
+  g = act(act(act(g, W(0, R)), done(0)), done(1));
+  g = rolled(g, [1, 2], [6, 6, 6, 6]); // white 3
+  assert.deepEqual([cellChoice(g, 0, R, 0).state, cellChoice(g, 1, R, 0).state], ['none', 'legal'], 'Ana crossed it with the 2');
+  // White 1 and 2 (sum 3) with red 1: the white sum and both colour sums (2 and 3) hit the same box.
+  g = rolled(dig(['Ana', 'Ben'], 'sprint'), [1, 2], [1, 6, 6, 6]);
+  assert.deepEqual(pickOptions(g, 0).filter(o => o.lane === R).map(o => [o.kind, o.index]), [['white', 0], ['colour', 0]], 'one option a kind for the box');
+  g = act(g, W(0, R));
+  assert.ok(!pickOptions(g, 0).some(o => o.lane === R), 'the box is picked: no colour pick there');
+  no(g, C(0, R, 0), 'the white sum and a colour sum cannot both cross one box');
+  no(g, C(0, R, 1));
+  assert.equal(cellChoice(g, 0, R, 0).state, 'pick');
+  g = act(g, { type: 'choose', player: 0, lane: R, index: 0 });
+  assert.deepEqual(g.turn.picks[0], noPicks(), 'tapping the box takes the pick back');
+  g = act(g, { type: 'choose', player: 0, lane: R, index: 0 });
+  assert.equal(g.turn.picks[0].white, R, 'and tapping it again picks the white sum, as on any cell');
   const view = sheetView(g, 0)[R];
-  assert.deepEqual([view.cells.length, view.cells[6].lock, view.cells[6].value], [7, true, 10]);
+  assert.deepEqual([view.cells.length, view.cells[0].value, view.cells[2].value, view.cells[6].value, view.cells[6].lock], [7, [2, 3], 6, [11, 12], true]);
+});
+
+test('sprint: the last box is the lock, after the board\'s crosses; the lane holds at most eight crosses', () => {
+  const need = SP.marksBeforeLast;
+  let p = phys(['Ana', 'Ben'], 'sprint');
+  p = marks(p, 0, R, [...Array(need - 1).keys()]);
+  no(p, { type: 'mark', player: 0, lane: R, index: 6 }, 'one cross short: no lock');
+  no(p, { type: 'mark', player: 0, lane: R, index: 7 }, 'there is no eighth box');
+  p = marks(p, 0, R, [need - 1, 6]);
+  assert.ok(p.players[0].locks[R] && p.closed[R]);
+  assert.equal(score(SP, p.players[0]).lanes[R], POINTS[need + 2], 'the crosses, the lock box and the lock');
+  no(p, { type: 'mark', player: 1, lane: R, index: 0 }, 'closed for everyone');
+  const full = emptySheet(SP, 'A');
+  full.marks[G] = [0, 1, 2, 3, 4, 5, 6]; full.locks[G] = true;
+  assert.equal(score(SP, full).lanes[G], POINTS[8]);
+  // Digital: a white 11 or 12 is red's lock box.
+  for (const w of [[5, 6], [6, 6]]) {
+    let g = rolled(dig(['Ana', 'Ben'], 'sprint'), w, [1, 1, 1, 1]);
+    assert.equal(cellChoice(g, 0, R, 6).state, 'none', 'the lock: not yet');
+    g.players[0].marks[R] = [...Array(need).keys()];
+    assert.equal(cellChoice(g, 0, R, 6).state, 'legal');
+    g = act(g, { type: 'choose', player: 0, lane: R, index: 6 });
+    g = act(act(g, done(0)), done(1));
+    assert.ok(g.closed[R] && g.players[0].locks[R]);
+    const bad = structuredClone(g); bad.players[1].marks[R] = [7];
+    assert.equal(validState(bad), false, 'a mark past the seventh box');
+  }
   const { g: end } = playDigital('sprint', 3, 7);
   assert.ok(validState(end) && endReason(end));
 });

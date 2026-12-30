@@ -1,6 +1,6 @@
 // Words the page builds from a board's data: lane tags, the rules sheet and the end-of-game line. Pure (no DOM), so
 // a board added or retuned in ../engine/boards.js reads right with no wording edits, and tests can check the words.
-import { boardOf, POINTS } from '../engine/boards.js';
+import { boardFor, POINTS } from '../engine/boards.js';
 import { endReason, closedLanes } from '../engine/reducer.js';
 
 const and = names => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names);
@@ -29,25 +29,26 @@ export function laneTag(v) {
   return cap(parts.join(', '));
 }
 
-// How a lane's numbers run: "2 to 12", "2, 3, 4, 10, 11 and 12", or a mixed order.
+// One cell's numbers as printed: "7", or a shared box "2-3".
+export const cellText = v => Array.isArray(v) ? v.join('-') : String(v);
+
+// How a lane's numbers run: "2 to 12", or each cell in order ("2, 11, 3 and 12", "2-3, 4-5 and 6").
 function runOf(nums) {
-  const up = nums.every((n, i) => !i || n > nums[i - 1]), down = nums.every((n, i) => !i || n < nums[i - 1]);
-  if (!up && !down) return null;
-  const steps = nums.every((n, i) => !i || Math.abs(n - nums[i - 1]) === 1);
-  return steps ? `${nums[0]} to ${nums.at(-1)}` : and(nums.map(String));
+  const steps = nums.every((n, i) => !i || (typeof n === 'number' && Math.abs(n - nums[i - 1]) === 1));
+  return steps && nums.length > 2 ? `${nums[0]} to ${nums.at(-1)}` : and(nums.map(cellText));
 }
 const cellsWord = idx => and(idx.map(i => ordinal(i + 1)));
 
-// "The sheet": what every lane holds and how it is crossed.
+// "The sheet": what every lane holds and how it is crossed. A shuffled board before its game has no numbers yet.
 export function sheetRules(b) {
-  const out = [], runs = new Map(), mixed = [];
-  for (const ln of b.lanes) {
-    const r = runOf(ln.nums);
-    if (r) runs.set(r, [...(runs.get(r) || []), low(ln)]); else mixed.push(low(ln));
+  const out = [], runs = new Map();
+  if (b.shuffle && !b.code) {
+    out.push(`${cap(countWord(b.lanes.length))} lanes, each holding 2 to 12 in an order shuffled for every game. Everyone in the game plays the same lanes.`);
+  } else {
+    for (const ln of b.lanes) { const r = runOf(ln.nums); runs.set(r, [...(runs.get(r) || []), low(ln)]); }
+    const shared = b.lanes.some(ln => ln.nums.some(Array.isArray)) ? ' A box with two numbers is crossed by either number, once.' : '';
+    out.push(`${cap(countWord(b.lanes.length))} lanes: ${[...runs].map(([r, names]) => `${and(names)} ${r.includes(' to ') ? (names.length > 1 ? 'run' : 'runs') : (names.length > 1 ? 'have' : 'has')} ${r}`).join('; ')}.${shared}`);
   }
-  const runLines = [...runs].map(([r, names]) => `${and(names)} ${r.includes(' to ') ? (names.length > 1 ? 'run' : 'runs') : (names.length > 1 ? 'have' : 'has')} ${r}`);
-  if (mixed.length) runLines.push(`${and(mixed)} ${mixed.length > 1 ? 'each have their own' : 'has its own'} mixed order, as printed on the sheet`);
-  out.push(`${cap(countWord(b.lanes.length))} lanes: ${runLines.join('; ')}.`);
   const ordered = b.lanes.filter(ln => !ln.anyOrder);
   if (ordered.length) out.push(`Cross numbers off from left to right only${ordered.length < b.lanes.length ? ` (${and(ordered.map(low))})` : ''}. Anything you skip is gone for good.`);
   const locked = b.lanes.filter(ln => ln.lock);
@@ -98,7 +99,7 @@ export function scoringRules(b) {
 
 // Why the game ended, with the true count of closed colours (Crossix said "Two" even when three were closed).
 export function endLine(g) {
-  const b = boardOf(g.board), why = endReason(g);
+  const b = boardFor(g), why = endReason(g);
   if (why === 'penalties') {
     const who = g.players.filter(p => p.penalties >= b.maxPenalties).map(p => p.name);
     return `${g.players.length === 1 ? 'A' : `${and(who)} took a`} ${ordinal(b.maxPenalties)} penalty.`;
