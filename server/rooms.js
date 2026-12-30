@@ -201,9 +201,11 @@ async function create(db, kind, request, person) {
   const settings = kind.settings(body);
   if (typeof settings === 'string') return invalid(settings);
   const now = Date.now();
+  // An adapter may keep a room past the idle limit by setting keepUntil (ms) in its state: Chain sheet's saved games.
+  const IDLE = "updated_at < ? AND COALESCE(json_extract(state, '$.keepUntil'), 0) < ?";
   await db.batch([
-    db.prepare('DELETE FROM room_members WHERE room_id IN (SELECT id FROM rooms WHERE updated_at < ?)').bind(now - IDLE_MS),
-    db.prepare('DELETE FROM rooms WHERE updated_at < ?').bind(now - IDLE_MS),
+    db.prepare(`DELETE FROM room_members WHERE room_id IN (SELECT id FROM rooms WHERE ${IDLE})`).bind(now - IDLE_MS, now),
+    db.prepare(`DELETE FROM rooms WHERE ${IDLE}`).bind(now - IDLE_MS, now),
   ]);
   const state = JSON.stringify({ ...(kind.kind && { kind: kind.kind }), ...settings, seats: [{ person, name, ...seat }], game: null, rematch: [] });
   for (let tries = 0; tries < 5; tries++) {

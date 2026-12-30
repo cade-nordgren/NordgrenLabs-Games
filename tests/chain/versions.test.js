@@ -23,7 +23,8 @@ test('V1: the prototype self-checks', () => {
   s = newSheet(); s.y[2] = [4, 4];
   ok(mark(s, 'y2', 4).join() === 'b', 'yellow row gives a free blue');
   s = newSheet(); ok(mark(s, 'r', 9).length === 0 && mark(s, 'r', 1).join() === 'b', 'red box 2 gives a free blue');
-  s = newSheet(); s.r = [0, 0, 0, 0, 0]; ok(mark(s, 'r', 0).join() === 'g', 'red box 6 gives a free green');
+  s = newSheet(); s.r = [0, 0, 0]; ok(mark(s, 'r', 0).join() === 'g', 'red box 4 gives a free green');
+  s = newSheet(); s.r = [0, 0, 0, 0, 0]; ok(mark(s, 'r', 0).join() === 'y', 'red box 6 gives a free yellow');
   ok(freeTargets(newSheet(), 'y').length === 0, 'free yellow needs a started row');
   s = newSheet(); s.b = [5]; ok(freeTargets(s, 'b')[0].v === 6, 'free blue is last plus one');
   s.b = [12]; ok(freeTargets(s, 'b').length === 0, 'no free blue after 12');

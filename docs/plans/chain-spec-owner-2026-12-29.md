@@ -8,6 +8,11 @@ Chain sheet is a roll-and-write dice game: three dice, four colored zones, and b
 
 **Flag for the owner, not decided here:** V1 closely follows the zones of a published color-zone roll-and-write (rising numbers, a matching grid, triples, a capped sum). The wording, sheet and look are our own, but the zone design is close. V2 to V5 change every zone except yellow. The owner should decide whether V1 stays, changes or goes before any wider release.
 
+## Owner rulings
+
+- 2026-12-30, V1 red dots: "on V1 in the red, I think the red section extra dots should be blue then green then yellow. Run simulations to test." Red boxes 2, 4 and 6 now give a free blue, green and yellow (they were blue, blue, green). A simulation of 4,000 three-player games per layout (greedy and random players, the site engine) gave average totals of 61.9 against 65.2 for a greedy player and 46.0 against 44.7 for a random one: a small change either way.
+- 2026-12-30, save and exit: "Additioanlly, have a way for players to save and exit games." Asked what that should do, the owner picked: "Online too: Online, anyone can tap Save and exit: the room pauses with everyone's sheets kept, it shows under Saved games on every player's phone, and anyone can reopen it later so the others rejoin with the same code. Also make the one-phone option easier to find." Built: Save and exit is in the menu (one tap) as well as in Exit, on one phone and online. Online it pauses the room (the `save` action in `server/chain.js`); nothing plays while paused; every phone in the room goes back to setup with "Ana saved this game" and an Online entry under Saved games; opening it rejoins the same seat and unpauses (`resume`), and the others come back the same way from theirs.
+
 ## What the owner asked
 
 > "Let's redesign the screen to fit on an iphone bit also show all the players. Look at Crossix for this. I think that youy should be able to see other player's screens. Also, if the game is on your turn, make it visibly apperent. This will be played primarily online." (owner, 2026-12-29)
@@ -46,7 +51,7 @@ Each version's dots and free-mark rules are in its rules sheet on the site (menu
   - Grouped boxes (yellow triples, V2 pairs and pots, V4 and V5 bands, V4 hands, V5 pots) sit on a faint tray, no outlines.
 - **Online turn flow:** the roller taps Roll (the server rolls), then everyone marks at once and taps Done. Every move names the roll number. Undo resets your turn until you tap Done. A player away a minute can be skipped by anyone. Start, Leave and Rematch work as in Triad.
 - **Who goes first** uses Crossix's spinning dice, on one phone and online.
-- **Finish:** Crossix's count-up, zone by zone, then the ranking. Menu: Games, Scores, Exit (save and exit on one phone), New game, Rules, Settings.
+- **Finish:** Crossix's count-up, zone by zone, then the ranking. Menu: Games, Scores, Save and exit, Exit, New game, Rules, Settings.
 
 ## Decisions the owner can reverse
 
@@ -60,3 +65,8 @@ Each version's dots and free-mark rules are in its rules sheet on the site (menu
 8. The prototype's "no room for the free mark" message is not shown; a free mark with no open box is dropped quietly.
 9. Chips shrink to about four letters of a long name before the row scrolls sideways, never to initials.
 10. The home tile sits under Dice, alphabetical, as "Chain sheet".
+11. A saved online room is kept 30 days from the save (a `keepUntil` in the room, honoured by the shared idle cleanup; other games never set it), then dropped like any idle room. Reopening it puts it back on the usual one-day idle rule.
+12. Online saves can't be made during the roll for who goes first or after the end. A second Save while paused, or Resume while playing, changes nothing.
+13. Each phone's online entry is its own save record (save ids are global on the server) pointing at the room; it is removed once that phone sees the game playing again, and when the room turns out to be gone (with a plain message). Deleting the entry does not close the room.
+14. A phone that was not in the room when it was saved finds out next time it opens the room: from the "Your room" box that resumes the game; a reload while in the room shows the paused message and adds the entry.
+15. Saved games now shows in Online mode too, one-phone and online saves together.

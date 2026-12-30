@@ -467,6 +467,18 @@ test('rooms idle for more than a day are deleted when a room is created', async 
   assert.equal((await poll(P[0], fresh.id)).status, 200);
 });
 
+test('keepUntil in a room\'s state keeps it past the idle day, only until then; rooms without it go as before', async () => {
+  const kept = await room(2), lapsed = await room(2), plain = await room(2);
+  const keep = (id, until) => db.prepare("UPDATE rooms SET state = json_set(state, '$.keepUntil', ?), updated_at = ? WHERE id = ?").bind(until, Date.now() - IDLE_MS - 1000, id).run();
+  await keep(kept.id, Date.now() + 60000);
+  await keep(lapsed.id, Date.now() - 1000);
+  await db.prepare('UPDATE rooms SET updated_at = ? WHERE id = ?').bind(Date.now() - IDLE_MS - 1000, plain.id).run();
+  await create(P[3]);
+  assert.equal((await poll(P[0], kept.id)).status, 200);
+  assert.equal((await poll(P[0], lapsed.id)).status, 404);
+  assert.equal((await poll(P[0], plain.id)).status, 404);
+});
+
 test('input validation: 400 with the field, 413 over 4 KB, unknown fields ignored', async () => {
   const bad = [
     [{ name: '', style: 'cobalt', decks: 1 }, 'name'], [{ name: '   ', style: 'cobalt', decks: 1 }, 'name'],
