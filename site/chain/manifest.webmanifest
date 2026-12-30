@@ -1,0 +1,16 @@
+{
+  "id": "/chain/",
+  "name": "Chain sheet",
+  "short_name": "Chain sheet",
+  "description": "Roll three dice and set off chains of free marks across four colored zones, for 1 to 5 players on one phone or 2 to 5 online.",
+  "start_url": "/chain/",
+  "scope": "/chain/",
+  "display": "standalone",
+  "theme_color": "#f2f2f7",
+  "background_color": "#f2f2f7",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

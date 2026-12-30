@@ -1,0 +1,1703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chain sheet · NordgrenLabs Games</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Games">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- use-credentials: the Worker gates every file but the root manifest behind the session cookie. -->
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<script>try{var p=localStorage.getItem('nl-games-theme');document.documentElement.dataset.theme=p==='light'||p==='dark'?p:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){}</script>
+<link rel="stylesheet" href="../style.css">
+<style>
+/* Player colors (Triad's, brighter in dark); the four zones use Crossix's lane colors, as the prototype does. */
+:root { --p0: light-dark(#e8483b, #ff5c4d); --p1: light-dark(#2563eb, #4d8dff); --p2: light-dark(#d99a00, #ffc233); --p3: light-dark(#0f9f8a, #2fd1b5); --p4: light-dark(#8e44d6, #b57bff);
+  --blue: light-dark(#1f73da, #1d6acb); --green: light-dark(#2c9d4b, #2a9147); --yellow: light-dark(#f1b300, #e0a600); --red: light-dark(#e2353b, #d8333a);
+  --cell: light-dark(#fff, #2c2c2e); --hi: var(--ink);
+  /* Your turn (Lowdown's): a blue glow on the screen, a ring round your sheet, the prompt in blue. */
+  --turnEdge: rgba(0, 113, 227, .5); --glowT: rgba(0, 113, 227, .16); --accentT: #0066cc; }
+:root[data-theme="dark"] { --turnEdge: rgba(64, 156, 255, .65); --glowT: rgba(64, 156, 255, .24); --accentT: #6cb6ff; }
+.app { padding-top: max(10px, env(safe-area-inset-top)); }
+#setup > h1, #lobby > h1, #off > h1 { margin-top: 2px; padding-right: 58px; }
+.mark4 { display: inline-grid; grid-template-columns: repeat(2, 15px); gap: 4px; vertical-align: 2px; margin-right: 10px; }
+.mark4 i { width: 15px; height: 15px; border-radius: 5px; }
+
+/* Setup (Triad's) */
+.group { padding: 16px; margin-bottom: 14px; }
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.note { margin: 10px 0 0; font-size: 14px; color: var(--ink2); }
+#roster, #saves { list-style: none; margin: 8px 0 0; padding: 0; }
+#savedGroup[open] summary { margin-bottom: 4px; }
+#savedGroup .note { margin: 0 0 8px; }
+#savedGroup .count { display: inline-block; width: 2.2em; height: .9em; vertical-align: -1px; margin-left: 6px; }
+#saves li.loading { min-height: 59px; align-items: center; }
+#roster li.loading { align-items: center; }
+#roster li, #add, #saves li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; }
+#roster input, #add input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; }
+#roster input:focus-visible, #add input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+.dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--pc); }
+.circle { width: 44px; height: 44px; padding: 7px; background-clip: content-box; border-radius: 50%; font-size: 20px; line-height: 1; flex: none; display: grid; place-items: center; }
+.circle.remove { background-color: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.circle.add { background-color: var(--accent); color: #fff; }
+.resume { flex: 1; min-width: 0; min-height: 58px; padding: 9px 0; text-align: left; }
+.resume strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume span { display: block; font-size: 14px; color: var(--ink2); }
+.resume:active:not(:disabled) { transform: none; opacity: .6; }
+#saves .btn.danger { flex: none; }
+details summary { font-weight: 600; cursor: pointer; }
+#startHint { text-align: center; margin: 8px 0 0; }
+/* The main button stays on screen when the page is long (house rule: pin it). */
+#start, #create, #startRoom { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+#howBtn { width: 100%; margin-top: 14px; }
+.appearance { display: flex; align-items: center; gap: 12px; }
+.appearance .segmented { flex: 1; }
+#settingsDone { margin-top: 10px; }
+
+/* Version picker (the prototype's picker.html): the chosen board large with its zone rules, then all five. */
+.dk { display: none; }
+:root[data-theme="dark"] .lt { display: none; }
+:root[data-theme="dark"] .dk { display: block; }
+.board img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.chosen { display: grid; grid-template-columns: 40% minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 12px; }
+.chosen .board { display: block; position: relative; padding: 0; }
+.chosen .board::after { content: "Tap to enlarge"; position: absolute; left: 50%; bottom: 6px; translate: -50% 0; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chosen strong { display: block; font: 700 20px/1.15 var(--num); margin-bottom: 6px; }
+.zl { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 14px; color: var(--ink2); }
+.zl li { display: flex; gap: 7px; align-items: baseline; }
+.zl i { width: 9px; height: 9px; border-radius: 50%; flex: none; translate: 0 -1px; }
+.thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.thumbs button { display: grid; gap: 4px; justify-items: center; min-height: 44px; padding: 4px; border-radius: 12px; font: 700 14px/1 var(--num); color: var(--ink2); }
+.thumbs button[aria-pressed="true"] { background: var(--fill); color: var(--ink); box-shadow: inset 0 0 0 2px var(--primary); }
+.thumbs .board { width: 100%; aspect-ratio: 3 / 4; overflow: hidden; }
+.thumbs .board img { border-radius: 6px; }
+@media (max-width: 360px) { .chosen { grid-template-columns: 36% minmax(0, 1fr); gap: 10px; } .chosen strong { font-size: 18px; } .zl { font-size: 13px; } .thumbs { gap: 4px; } }
+#boardSheet .board img { border-radius: 14px; }
+
+/* Online: lobby, rejoin and the Reconnecting pill (Triad's). */
+.field { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; margin-top: 8px; }
+.field input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-size: 17px; }
+.field input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+#joinRow input { text-transform: uppercase; letter-spacing: .12em; font: 700 19px var(--num); }
+#joinRow input::placeholder { letter-spacing: 0; font: 400 17px var(--text); text-transform: none; }
+.btn.ink { background: var(--ink); color: var(--canvas); }
+.err { color: var(--danger); }
+.center { text-align: center; }
+.cap { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.code { font: 800 44px/1.1 var(--num); letter-spacing: .14em; margin: 4px 0 2px; padding-left: .14em; }
+.pair { display: flex; gap: 8px; }
+.pair .btn { flex: 1; }
+#lobbySeats { list-style: none; margin: 8px 0 0; padding: 0; }
+#lobbySeats li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; }
+#lobbySeats strong { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill { padding: 4px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 600; white-space: nowrap; }
+#lobby > .btn, #rejoinBox .btn { width: 100%; margin-top: 10px; }
+#lobby > #startRoom { margin-top: 0; }
+#joinGroup { margin-top: 14px; }
+#meGroup, #joinGroup { padding-bottom: 6px; }
+.conn { position: fixed; z-index: 25; top: calc(max(10px, env(safe-area-inset-top)) + 4px); left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 999px;
+  background: var(--glass-menu); color: var(--danger); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); white-space: nowrap; }
+
+/* Who goes first (Triad's) */
+#offList { list-style: none; padding: 0; margin: 0; }
+#offList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--hair); min-height: 50px; }
+#offList li:first-child { border-top: 0; }
+#offList li.out { opacity: .4; }
+#offList li.now .name { color: var(--accent); }
+#offList .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#offList b { font: 700 21px var(--num); }
+#offList .slot { --h: 18px; }
+#offList .btn { min-height: 36px; font-size: 14px; }
+#off .btn { margin-top: 10px; }
+#off > .btn:not(.primary), #off .card > .btn:not(.primary) { width: 100%; }
+#offList .btn { width: auto; flex: none; padding: 0 14px; margin: 0; }
+
+/* Dice: Crossix's cubes (ui/dice.js). Settled, only the front face shows. */
+.slot { --h: 26px; width: calc(var(--h) * 2); height: calc(var(--h) * 2); position: relative; flex: none; border-radius: 24%; background: var(--fill); }
+.slot.on { background: none; }
+.slot:not(.on) .die { display: none; }
+.die { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2, .8, .25, 1); }
+.face { position: absolute; inset: 0; border-radius: 24%; background: var(--die); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 18%; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face i { width: calc(var(--h) * .36); height: calc(var(--h) * .36); border-radius: 50%; }
+.face i.pip { background: var(--pip); }
+.face:nth-child(1) { transform: translateZ(var(--h)); }
+.face:nth-child(2) { transform: rotateY(180deg) translateZ(var(--h)); }
+.face:nth-child(3) { transform: rotateY(90deg) translateZ(var(--h)); }
+.face:nth-child(4) { transform: rotateY(-90deg) translateZ(var(--h)); }
+.face:nth-child(5) { transform: rotateX(90deg) translateZ(var(--h)); }
+.face:nth-child(6) { transform: rotateX(-90deg) translateZ(var(--h)); }
+.die.settled .face:not(.front) { visibility: hidden; }
+
+/* ---- The play screen: everyone's chips, the dice and numbers, the status, the sheet, then Undo and the main button.
+   It fits the screen with no scrolling: --c, a box's height, comes from the height left over. */
+#game:not([hidden]) { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-bottom: 2px; position: relative;
+  --c: clamp(26px, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 400px) / 6.2), 48px); }
+#game > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Chips (Crossix's): full names with live scores; when they don't fit the row scrolls sideways. Left of the menu circle. */
+.top { min-height: 48px; padding-right: 58px; display: flex; align-items: center; }
+#chips { flex: 1; display: flex; gap: 6px; overflow-x: auto; padding: 2px; margin: -2px; min-width: 0; }
+/* A chip shrinks to about four letters of its name (min-width: the name's share plus --x, its padding, score, dot and
+   check), never to an initial; past that the row scrolls sideways. A nowrap name would otherwise hold the chip at full width. */
+.chip { --x: 46px; min-width: calc(2.7em + var(--x)); }
+.chip.mover { --x: 59px; } .chip.done { --x: 65px; } .chip.mover.done { --x: 78px; }
+.chip { flex: 1 1 auto; max-width: 150px; min-height: 44px; padding: 0 11px; border-radius: 999px; background: var(--fill);
+  display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 600; font-size: 15px; }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip b { flex: none; font: 700 13px var(--num); color: var(--ink2); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); }
+.chip[aria-pressed="true"] b { color: inherit; opacity: .7; }
+/* The roller gets a dot; a player who tapped Done gets a check. */
+.chip.mover::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.chip[aria-pressed="true"].mover::before { background: var(--canvas); }
+.chip.done::after { content: ""; width: 14px; height: 14px; flex: none; background: var(--good);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.chip[aria-pressed="true"].done::after { background: var(--canvas); }
+.chip.off { opacity: .55; } /* online: not seen for a minute */
+/* More chips off to the side: the row's edge fades, so it reads as scrollable. */
+#chips.more-r { mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); }
+#chips.more-l { mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent); }
+#chips.more-l.more-r { mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
+
+.tray { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 18px; border: 0; min-height: 60px; }
+#dice { display: flex; gap: 10px; flex: none; }
+#dice .slot { --h: 20px; }
+#dice .slot.used { opacity: .3; }
+#picks { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-content: center; min-height: 44px; }
+#picks button { min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 12px; background: var(--fill); display: grid; place-items: center; align-content: center; font: 800 20px/1 var(--num); }
+#picks button small { font: 600 11px/1 var(--text); color: var(--ink2); margin-top: 2px; }
+#picks button[aria-pressed="true"] { background: var(--hi); color: var(--canvas); }
+#picks button[aria-pressed="true"] small { color: inherit; }
+#picks.pop button { animation: pop .3s ease-out; }
+#picks .wait { font-size: 14px; color: var(--ink2); font-weight: 600; text-align: right; }
+#status { margin: 0; font-weight: 600; font-size: 15px; min-height: 1.4em; display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+#status .say { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#status b { color: var(--pc, var(--ink)); }
+#status .err { color: var(--danger); }
+#status .roll { flex: none; color: var(--ink2); font: 600 13px var(--num); }
+/* Narrow phones: smaller dice, so six numbers on offer still take two rows at most. */
+@media (max-width: 360px) { #status { font-size: 14px; } .tray { gap: 8px; padding: 8px; } #dice { gap: 6px; } #dice .slot { --h: 15px; } #picks { gap: 5px; } }
+
+/* The sheet. Grouped boxes (yellow triples, pairs, pots, bands, hands) sit on a faint tray, never an outline. */
+#sheetBox { position: relative; border-radius: 16px; transition: opacity .3s; }
+#sheet { display: grid; gap: 8px; }
+.zone { --zc: var(--blue); border-radius: 14px; padding: 6px 8px 8px; background: color-mix(in srgb, var(--zc) 16%, var(--solid)); }
+.zone h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 6px; color: color-mix(in srgb, var(--zc) 70%, var(--ink)); }
+.zone h3 > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zone h3 b { font: 800 14px/1 var(--num); color: var(--ink); }
+.z-g { --zc: var(--green); } .z-y { --zc: var(--yellow); } .z-r { --zc: var(--red); }
+.cell { position: relative; display: grid; place-items: center; height: var(--c); min-height: 0; padding: 0; border-radius: 9px; background: var(--cell);
+  font: 800 clamp(15px, calc(var(--c) * .45), 22px)/1 var(--num); color: var(--ink); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--zc) 45%, transparent); }
+.cell .hint { color: var(--ink2); font-weight: 600; font-size: .8em; opacity: .75; }
+.cell .hint.sm { font: 700 10px/1 var(--text); }
+.cell.done { background: var(--zc); color: #fff; box-shadow: none; }
+.z-y .cell.done { color: #1d1d1f; }
+.cell.can { box-shadow: inset 0 0 0 3px var(--hi), 0 0 0 3px color-mix(in srgb, var(--zc) 55%, transparent); animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { to { box-shadow: inset 0 0 0 3px var(--hi), 0 0 0 6px color-mix(in srgb, var(--zc) 30%, transparent); } }
+.cell.new { animation: pop .35s ease-out; }
+@keyframes pop { 40% { transform: scale(1.14); } }
+.cell:disabled { opacity: 1; cursor: default; }
+.cell.dead { opacity: .45; text-decoration: line-through; } .cell.off { opacity: .35; } .cell.shut:disabled { opacity: .4; }
+.chev { display: block; width: 7px; height: 7px; border: solid var(--ink2); border-width: 2px 0 0 2px; opacity: .7; }
+.chev.up { transform: translateY(2px) rotate(45deg); } .chev.dn { transform: translateY(-2px) rotate(225deg); }
+/* Bonus dots: a dot in the color of the zone the box (or line) gives a free mark in. */
+.bd { position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--bz); box-shadow: 0 0 0 2px var(--cell); }
+.cell.done .bd { box-shadow: 0 0 0 2px var(--zc); }
+.lb { align-self: center; justify-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--bz); flex: none; }
+.lb.got { outline: 2px solid var(--ink); outline-offset: 2px; }
+.b-g { --bz: var(--green); } .b-y { --bz: var(--yellow); } .b-b { --bz: var(--blue); } .b-r { --bz: var(--red); }
+.zb { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.zy { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 12px; grid-template-rows: repeat(4, calc(var(--c) * .75 - 1px)); gap: 7px 4px; }
+.zy .cell { height: auto; }
+.pens { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--ink2); font-weight: 600; }
+.pens i { width: 14px; height: 14px; border-radius: 4px; background: var(--fill); display: grid; place-items: center; font-style: normal; font-size: 11px; }
+.pens i.x { background: var(--ink); color: var(--canvas); }
+.zg, .zy, .zr, .pot { position: relative; }
+.grp { position: absolute; inset: -2px; border-radius: 11px; background: color-mix(in srgb, var(--ink) 9%, transparent); pointer-events: none; z-index: 0; }
+.zg .cell, .zy .cell, .zr .cell, .pot .cell { z-index: 1; }
+/* V1 */
+.v1 .zg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 12px; grid-template-rows: repeat(3, var(--c)) 12px; gap: 4px; }
+.v1 .zg .lb.cb { margin-top: -2px; }
+.zr .sum { font: 800 18px/1 var(--num); padding: 0 4px; min-width: 3.2em; text-align: end; }
+.zr .sum.bust { color: var(--red); text-decoration: line-through; }
+.v1 .zr, .v3 .zr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) auto; gap: 4px; align-items: center; }
+/* V2 */
+.v2 #sheet, .v5 #sheet { gap: 6px; }
+.v2 .zg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, calc(var(--c) * 1.2)) 12px; gap: 4px 7px; }
+.v2 .zg .cell, .v2 .zr .cell { height: auto; font-size: clamp(12px, calc(var(--c) * .4), 18px); }
+.v2 .zy { grid-template-rows: repeat(4, calc(var(--c) * .68 - 1px)); }
+.v2 .zr { display: grid; grid-template-columns: 44px repeat(4, minmax(0, 1fr)) 12px; grid-auto-rows: calc(var(--c) * .62); gap: 7px 4px; }
+.plab { align-self: center; font: 800 13px/1 var(--num); white-space: nowrap; color: color-mix(in srgb, var(--red) 80%, var(--ink)); }
+.plab.bust { color: var(--ink2); text-decoration: line-through; }
+/* V3 */
+.v3 .zg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, calc(var(--c) * 1.5 + 6px)); gap: 4px; }
+.v3 .zg .cell { height: auto; }
+/* V4 */
+.v4 .zg { display: grid; grid-template-columns: 22px repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, calc((var(--c) * 3 + 8px) / 3 - 2px)); gap: 7px 4px; }
+.v4 .zg .cell { height: auto; }
+.rng { align-self: center; text-align: center; font: 700 10px/1 var(--text); color: var(--ink2); }
+.v4 .zr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 7px 4px; align-items: center; }
+.v4 .zr .cell { height: calc(var(--c) * .7); }
+.v4 .zr .sum { display: flex; gap: 4px; align-items: center; justify-content: flex-end; padding: 0 2px; min-width: 2.6em; }
+.v4 .zr .sum.bust .tot { color: var(--red); text-decoration: line-through; }
+/* V5 */
+.v5 .zone { padding: 4px 6px 6px; }
+.v5 .zone h3 { margin-bottom: 3px; }
+.v5 .zg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 12px; grid-template-rows: repeat(3, calc(var(--c) + .6px)); gap: 7px 4px; }
+.v5 .zg .cell { height: auto; }
+.v5 .zg .hint { font-size: .7em; }
+.v5 .zb .hint { font-size: .62em; }
+.v5 .zr { display: grid; gap: 7px; --rh: max(24px, calc(var(--c) * .8)); }
+.pot { display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)) 44px; gap: 4px; align-items: center; height: var(--rh); }
+.pot .cell { height: 100%; }
+.tgt { display: flex; align-items: center; gap: 3px; font: 800 15px/1 var(--num); }
+.pot .tot { font: 800 14px/1 var(--num); text-align: end; white-space: nowrap; color: var(--ink2); }
+.pot.hit .tot { color: var(--ink); }
+.pot.bust .tot, .pot.dead .tot { color: var(--red); text-decoration: line-through; }
+.pot.closed .cell:not(.done) { opacity: .35; }
+.pot.bust .cell.done, .pot.dead .cell.done { opacity: .55; text-decoration: line-through; }
+
+/* Your move: a blue glow round the screen and a ring round your sheet, the prompt in blue. Waiting, your sheet rests dimmer. */
+#game::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .45s ease;
+  background: radial-gradient(120% 55% at 50% 100%, var(--glowT), transparent 70%), radial-gradient(90% 30% at 50% 0%, var(--glowT), transparent 70%); }
+#game.myturn::before { opacity: 1; }
+#sheetBox::after { content: ""; position: absolute; inset: -5px; border-radius: 19px; box-shadow: 0 0 0 2px var(--turnEdge), 0 0 26px var(--glowT); opacity: 0; transition: opacity .3s; pointer-events: none; }
+#game.myturn #sheetBox::after { opacity: 1; }
+#game.myturn #status .say { color: var(--accentT); }
+#game.wait #sheetBox { opacity: .75; }
+/* Another player's sheet, read only. */
+#game.viewing #sheetBox { opacity: 1; }
+#game.viewing .tray { opacity: .6; }
+
+.actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; margin-top: auto; padding-bottom: max(4px, env(safe-area-inset-bottom) - 12px); }
+.actions .btn { min-height: 50px; font-size: 17px; padding: 0 12px; }
+.actions .btn.primary { width: auto; }
+.actions .one { grid-column: 1 / -1; }
+.btn.away { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+
+/* ---- End of game (Crossix's finish reveal, from the prototype's kit) */
+#over:not([hidden]) { display: grid; gap: 12px; align-content: start; }
+.reshead { text-align: center; padding: 0 52px; min-height: 48px; }
+.reshead h2 { margin: 0; font: 800 30px/1.15 var(--num); }
+.reshead p { margin: 6px 0 0; color: var(--ink2); }
+.reveal { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; cursor: pointer; }
+.rrow { --b: clamp(25px, 8.4vw, 40px); display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 18px; transition: opacity .6s ease, filter .6s ease, box-shadow .6s ease; }
+.rank { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--ink2); font: 700 14px var(--num); }
+.rank.first { background: var(--primary); color: #fff; }
+.who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--pc); }
+.eq { display: flex; align-items: center; gap: 2px; font: 700 12px var(--num); color: var(--ink2); }
+.eq .t { flex: none; display: grid; place-items: center; min-width: var(--b); padding: 0 2px; height: 36px; border: 1.5px solid var(--c, var(--hair)); border-radius: 9px; background: color-mix(in srgb, var(--c, var(--fill)) 14%, var(--solid)); color: var(--ink);
+  font: 800 clamp(13px, 3.9vw, 18px)/1 var(--num); font-variant-numeric: tabular-nums; transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s; }
+.eq .t.total { min-width: calc(var(--b) * 1.25); height: 40px; border: 0; background: var(--ink); color: var(--solid); font-size: clamp(15px, 4.6vw, 21px); }
+.eq .t.mute { background: var(--fill); border-color: transparent; color: var(--ink2); }
+.eq .t.now { background: #fff; color: #1d1d1f; border-color: var(--c, #8e8e93); box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
+.eq .op { font-style: normal; }
+@media (max-width: 419px) { .eq .op { display: none; } .rrow { gap: 6px; padding: 8px; } }
+.rrow.dim { opacity: .5; filter: grayscale(.7); }
+.rrow.win { box-shadow: 0 0 0 3px var(--primary), 0 8px 28px color-mix(in srgb, var(--primary) 45%, transparent); animation: kglow 1.8s ease-in-out infinite; }
+@keyframes kglow { 50% { box-shadow: 0 0 0 3px var(--primary), 0 10px 46px color-mix(in srgb, var(--primary) 80%, transparent); } }
+#skipReveal { justify-self: center; }
+#after { display: grid; gap: 10px; }
+
+/* ---- Scores sheet (Crossix's standings) */
+.standings { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.standings li { padding: 14px 16px; border-radius: 20px; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.standings .rank { width: 30px; height: 30px; font-size: 15px; }
+.standings .tot { font: 800 28px/1 var(--num); font-variant-numeric: tabular-nums; }
+.subs { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 5px; }
+.subs span { min-width: 38px; padding: 4px 8px; border-radius: 8px; text-align: center; font: 700 14px var(--num); background: color-mix(in srgb, var(--c, var(--ink2)) 16%, transparent); color: var(--ink); }
+dialog.sheet ul { margin: 0; padding-left: 20px; color: var(--ink2); font-size: 15px; }
+dialog.sheet li + li { margin-top: 5px; }
+
+/* Phone in landscape: the dice, status and buttons on the left, the sheet on the right. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app { max-width: 960px; }
+  #game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto auto auto 1fr; column-gap: 16px; align-items: start;
+    --c: clamp(24px, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 150px) / 5.2), 44px); }
+  .top { grid-column: 1; }
+  #sheetBox { grid-column: 2; grid-row: 1 / span 4; margin-right: 50px; }
+  .actions { grid-column: 1; align-self: end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell.can, .cell.new, #picks.pop button, .rrow.win { animation: none; }
+  #game::before, #sheetBox, #sheetBox::after, .rrow, .eq .t { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="menu" id="menu" aria-label="Chain sheet">
+    <button class="menu-trigger glass" aria-controls="menuItems">
+      <svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="menu-items" id="menuItems">
+      <a class="item glass" id="gamesLink" href="../index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+        <span class="glass">Games</span>
+      </a>
+      <button class="item glass" id="scoresBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V11M12 20V4M18 20v-6"/></svg>
+        <span class="glass">Scores</span>
+      </button>
+      <button class="item glass" id="endBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/></svg>
+        <span class="glass">Exit</span>
+      </button>
+      <button class="item glass" id="newGameBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="glass">New game</span>
+      </button>
+      <button class="item glass" id="rulesBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6"/></svg>
+        <span class="glass">Rules</span>
+      </button>
+      <button class="item glass" id="settingsBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span class="glass">Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <main id="setup">
+    <h1><span class="mark4" aria-hidden="true"><i style="background: var(--blue)"></i><i style="background: var(--green)"></i><i style="background: var(--yellow)"></i><i style="background: var(--red)"></i></span>Chain sheet</h1>
+    <p class="lede">Roll three dice and set off chains of free marks across four zones.</p>
+
+    <section class="glass group">
+      <h2 id="playTitle">Play</h2>
+      <div class="segmented" id="playSeg" role="group" aria-labelledby="playTitle" style="margin-top: 10px">
+        <button value="phone">This phone</button>
+        <button value="online">Online</button>
+      </div>
+      <p class="note" id="playNote"></p>
+    </section>
+
+    <details class="glass group" id="savedGroup" hidden>
+      <summary id="savedSummary">Saved games</summary>
+      <p class="note" id="savedNote" role="status" hidden></p>
+      <ul id="saves"></ul>
+    </details>
+
+    <p class="note err" id="onlineNote" role="status" hidden></p>
+    <section class="glass group" id="rejoinBox" hidden>
+      <h2>Your room</h2>
+      <p class="note" id="rejoinNote"></p>
+      <button class="btn primary" id="rejoin">Rejoin</button>
+      <button class="btn" id="forget">Forget this room</button>
+    </section>
+
+    <section class="glass group" id="verGroup" aria-labelledby="verTitle">
+      <h2 id="verTitle">Version</h2>
+      <div id="picker"></div>
+    </section>
+
+    <section class="glass group" id="meGroup" hidden>
+      <h2>You</h2>
+      <div class="field"><input id="meName" maxlength="20" placeholder="Your name" aria-label="Your name" autocomplete="nickname" enterkeyhint="done"></div>
+    </section>
+
+    <section class="glass group" id="rosterGroup">
+      <div class="group-head"><h2>Players</h2><span class="note" id="rosterCount" style="margin: 0"></span></div>
+      <ul id="roster"></ul>
+      <form id="add">
+        <input id="newName" maxlength="20" placeholder="Add a player" aria-label="New player name" autocomplete="off" enterkeyhint="done">
+        <button class="circle add" aria-label="Add player">+</button>
+      </form>
+    </section>
+
+    <button class="btn primary" id="start">Start game</button>
+    <p class="note" id="startHint">Add a player to start.</p>
+    <button class="btn primary" id="create" hidden>Create room</button>
+    <section class="glass group" id="joinGroup" hidden>
+      <h2 id="joinTitle">Join a room</h2>
+      <form class="field" id="joinRow">
+        <input id="joinCode" maxlength="6" placeholder="6-letter code" aria-labelledby="joinTitle" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        <button class="btn ink" id="join">Join</button>
+      </form>
+    </section>
+    <button class="btn" id="howBtn">How to play</button>
+  </main>
+
+  <main id="lobby" hidden>
+    <h1>Online game</h1>
+    <section class="glass group center" aria-labelledby="codeTitle">
+      <p class="cap" id="codeTitle">Room code</p>
+      <div class="code" id="roomCode"></div>
+      <p class="note" style="margin: 0 0 12px">Friends open Chain sheet, choose Online, then Join. Or send them the link.</p>
+      <div class="pair">
+        <button class="btn ink" id="share">Share link</button>
+        <button class="btn" id="copy">Copy code</button>
+      </div>
+      <p class="note" id="shareNote" role="status" hidden></p>
+    </section>
+    <section class="glass group" aria-labelledby="lobbyVerTitle">
+      <div class="group-head"><h2 id="lobbyVerTitle">Version</h2><span class="note" id="lobbyVerNote" style="margin: 0"></span></div>
+      <div id="lobbyPicker"></div>
+    </section>
+    <section class="glass group">
+      <div class="group-head"><h2>Players</h2><span class="note" id="seatCount" style="margin: 0"></span></div>
+      <ul id="lobbySeats"></ul>
+    </section>
+    <p class="note center err" id="lobbyErr" role="status" hidden></p>
+    <button class="btn primary" id="startRoom">Start game</button>
+    <p class="note center" id="lobbyWait" role="status" hidden></p>
+    <button class="btn" id="leaveLobby">Leave</button>
+  </main>
+
+  <main id="off" hidden>
+    <h1>Who goes first?</h1>
+    <p class="lede">Everyone rolls one die. The highest goes first.</p>
+    <section class="glass group">
+      <ul id="offList"></ul>
+      <p class="note" id="offMsg" role="status"></p>
+      <button class="btn primary" id="offRoll">Roll</button>
+    </section>
+    <button class="btn primary" id="offGo">Start game</button>
+    <button class="btn" id="offBack">Back</button>
+  </main>
+
+  <main id="game" hidden>
+    <h1>Chain sheet</h1>
+    <div class="top"><div id="chips" role="group" aria-label="Players: tap one to see their sheet"></div></div>
+    <section class="glass tray" aria-label="Dice"><div id="dice" role="img"></div><div id="picks" role="group" aria-label="Numbers you can write"></div></section>
+    <p id="status" aria-live="polite"><span class="say" id="say"></span><span class="roll" id="rollNo"></span></p>
+    <div id="sheetBox"><div id="sheet"></div></div>
+    <div class="actions"><button class="btn" id="undoBtn">Undo</button><button class="btn primary" id="mainBtn">Done</button></div>
+  </main>
+
+  <main id="over" hidden>
+    <div class="reshead"><h2 id="winLine"></h2><p id="overWhy"></p></div>
+    <ol class="reveal" id="reveal" aria-label="Ranking"></ol>
+    <button class="btn" id="skipReveal" hidden>Skip</button>
+    <div id="after">
+      <p class="note center" id="voteNote" role="status" hidden></p>
+      <button class="btn primary" id="again">Play again</button>
+      <button class="btn" id="edit">Change players</button>
+    </div>
+  </main>
+</div>
+
+<p class="conn" id="conn" role="status" hidden>Reconnecting</p>
+
+<dialog class="sheet glass" id="endSheet" aria-labelledby="endTitle">
+  <div>
+    <h2 id="endTitle"></h2>
+    <p id="endNote"></p>
+    <button class="btn primary" id="saveExit">Save and exit</button>
+    <button class="btn danger" id="discard"></button>
+    <button class="btn" id="keep"></button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="newSheet" aria-labelledby="newTitle">
+  <div>
+    <h2 id="newTitle">Start a new game?</h2>
+    <p>Same players and version, fresh sheets.</p>
+    <p class="err" id="newErr" hidden>Could not save on this device.</p>
+    <button class="btn primary" id="saveNew">Save and start new</button>
+    <button class="btn danger" id="newGo">Start new without saving</button>
+    <button class="btn" id="newKeep">Keep playing</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="scoresSheet" aria-labelledby="scoresTitle">
+  <div>
+    <h2 id="scoresTitle">Scores</h2>
+    <p id="scoresLede"></p>
+    <ol class="standings" id="scoreList"></ol>
+    <button class="btn" id="scoresDone">Done</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="rules" aria-labelledby="rulesTitle">
+  <div>
+    <h2 id="rulesTitle">How to play</h2>
+    <div id="rulesBody" style="display: grid; gap: 6px"></div>
+    <button class="btn" id="rulesDone">Done</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="boardSheet" aria-labelledby="boardTitle">
+  <div>
+    <h2 id="boardTitle"></h2>
+    <div class="board" id="boardBig"></div>
+    <button class="btn" id="boardDone">Done</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="settings" aria-labelledby="settingsTitle">
+  <div>
+    <h2 id="settingsTitle">Settings</h2>
+    <h3 id="themeTitle">Appearance</h3>
+    <div class="appearance">
+      <div class="segmented" id="themeSeg" role="group" aria-labelledby="themeTitle">
+        <button value="system">System</button>
+        <button value="light">Light</button>
+        <button value="dark">Dark</button>
+      </div>
+      <svg class="theme-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(45 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(90 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(135 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(180 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(225 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(270 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(315 12 12)"/>
+        <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>
+        <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <div class="account" id="account" hidden><h3>Account</h3></div>
+    <button class="btn" id="settingsDone">Done</button>
+  </div>
+</dialog>
+
+<template id="xIcon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></template>
+
+<script src="../config.js"></script>
+<script src="../platform.js"></script>
+<script type="module">
+import { VERSIONS, MAX, ZONE, picks, newGame, roll, write, free, skipFree, undo, done, mayMark, canUndo, winners, totals, checkState } from './engine/core.js'; // the rules, shared with the server
+import { createNet, browserAuth, reasonText } from '../bomb/ui/net.js'; // Bomb's long-poll client, pointed at Chain sheet's rooms
+import { mountDie, showDie } from '../crossix/ui/dice.js'; // Crossix's dice
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text; // textContent, never innerHTML: names are user input
+  return e;
+};
+const xIcon = () => $('xIcon').content.firstElementChild.cloneNode(true);
+const listOf = names => new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const d6 = () => 1 + Math.floor(Math.random() * 6);
+const fmt = n => String(n).replace('-', '−');
+const pcOf = i => `var(--p${i})`;
+
+// ---- The five versions as the prototype shows them: the picker's summary, each zone's heading, and the rules sheet.
+const META = {
+  1: { b: 'Each number higher', g: 'Match the numbers', r: 'Any number, 30 or less',
+    heads: ['Blue: each number higher than the last', 'Green: match', 'Red: any number, 30 or less'],
+    zones: ['<b>Blue:</b> left to right, each number higher than the one before.', '<b>Green:</b> write a number in a box showing that number.', '<b>Red:</b> any number. Scores its total, but nothing at all over 30.'],
+    chains: ['Dots sit on blue boxes 3, 6 and 8, red boxes 2, 4 and 6, at the end of each green row and column, and at the end of each yellow row.',
+      'Free green: any open green box. Free yellow: the next box of a yellow row you started. Free blue: your last blue number plus one. Free red: a 0.'],
+    score: 'Blue: 1, 2, 4, 7, 10, 14, 19, 25 for 1 to 8 boxes. Green: 5 a full line (row or column). Yellow: a full row scores its number. Red: its total if 30 or less. Each cross: minus 3.' },
+  2: { b: 'Up, down, up, down', g: 'Pairs to 13', r: 'Hit 8, 12 and 16',
+    heads: ['Blue: zigzag, up then down', 'Green: make 13', 'Red: hit each target'],
+    zones: ['<b>Blue:</b> eight boxes, left to right. Box 1 takes any number. Then go higher, lower, higher and so on, as the little chevrons show. Equal is never allowed.',
+      '<b>Green:</b> five pairs. Start a pair with any number in its top box; its bottom box then needs 13 minus that number. Any number of pairs can be open.',
+      '<b>Red:</b> three pots with targets 8, 12 and 16, four boxes each. Write any number into any open pot. Hit the target exactly to score it. Go over, or fill four boxes and still fall short, and the pot scores 0.'],
+    chains: ['Dots sit on blue boxes 3, 6 and 8, under green pairs 1 to 5, at the end of each yellow row, and at the end of each red pot.',
+      'Free green: finish a pair you started. Free yellow: the next box of a yellow row you started. Free blue: the legal number closest to your last one, or a 7 on an empty row. Free red: a 1 into any open pot.'],
+    score: 'Blue: 1, 2, 4, 7, 10, 14, 19, 25 for 1 to 8 boxes. Green: 4 for each finished pair. Yellow: a full row scores its number. Red: the target of each pot you hit exactly. Each cross: minus 3.' },
+  3: { b: 'Odd and even, no repeats', g: 'Multiples of 4 to 9', r: 'Within 1 of the last',
+    heads: ['Blue: odd, even, no repeats', 'Green: multiples', 'Red: within 1 of the last'],
+    zones: ['<b>Blue:</b> left to right, odd then even then odd, and so on. No number twice.',
+      '<b>Green:</b> each box takes a multiple of its label: 4, 8 or 12 in the 4s box, 5 or 10 in the 5s box, 6 or 12 in the 6s box; 7, 8 and 9 only fit their own boxes (8 also fits the 4s). Any order.',
+      '<b>Red:</b> the first number can be anything. Each next number is within 1 of the one before: the same, one more or one less.'],
+    chains: ['Dots sit on blue boxes 3, 6 and 8, red boxes 3 and 6, the green 5s, 7s and 9s boxes, and at the end of each yellow row.',
+      'Free green: any open green box, written as its label. Free yellow: the next box of a yellow row you started. Free blue: the lowest unused number of the odd or even kind needed next (a 1 on an empty row). Free red: repeat your last red number (a 6 on an empty row).'],
+    score: 'Blue: 1, 2, 4, 7, 10, 14, 19, 25 for 1 to 8 boxes. Green: 3 a box, and 5 more when all six are full. Yellow: a full row scores its number. Red: 1, 3, 6, 10, 15, 21 for 1 to 6 boxes. Each cross: minus 3.' },
+  4: { b: '4 or more apart', g: 'Low, middle, high bands', r: 'Two hands to 15',
+    heads: ['Blue: 4 or more apart', 'Green: bands', 'Red: hands to 15'],
+    zones: ['<b>Blue:</b> left to right. The first box takes any number; each next number must be at least 4 higher or lower than the one before.',
+      '<b>Green:</b> three bands: Low 1 to 4, Middle 5 to 8, High 9 to 12. A number goes in the next open box of its band.',
+      '<b>Red:</b> two hands of up to five boxes. Write any number in either open hand. Exactly 15 closes a hand and scores 15; over 15 is a bust and scores 0.'],
+    chains: ['Dots sit on blue boxes 3, 6 and 8, on the second box of each red hand, at the end of each green band, and at the end of each yellow row. A red hand that makes exactly 15 gives a free green.',
+      'Free blue: the lowest number allowed (a 1 on an empty row). Free green: the next box of any band that is not full, writing its lowest number. Free yellow: the next box of a yellow row you started. Free red: a 1 in an open hand.'],
+    score: 'Blue: 1, 2, 4, 7, 10, 14, 19, 25 for 1 to 8 boxes. Green: 1 per box and 4 more for a full band. Yellow: a full row scores its number. Red: a hand on 15 scores 15; at the end an unfinished hand scores its total if it is 11 to 14, otherwise 0. Each cross: minus 3.' },
+  5: { b: 'Odd and even, no repeats', g: 'Low, middle, high bands', r: 'Hit 8, 12 and 16',
+    heads: ['Blue: alternate odd and even', 'Green: bands', 'Red: hit the target'],
+    zones: ['<b>Blue:</b> left to right, odd and even in turn, and no number twice. Either one can start.',
+      '<b>Green:</b> three bands of three boxes. Low takes 1 to 4, Middle 5 to 8, High 9 to 12. A number goes in the next open box of its band.',
+      '<b>Red:</b> three pots with targets 8, 12 and 16, up to four numbers each. Write any number in any open pot. Hit the target exactly and the pot scores it. Go over, or fill four boxes still under, and the pot scores nothing.'],
+    chains: ['Blue boxes 3 and 6 give a free green, box 8 a free yellow. A full Low band gives a free yellow, Middle a free red, High a free yellow. Hitting pot 8 or 12 gives a free blue, pot 16 a free green.',
+      'Free blue: the lowest unused number of the kind needed next. Free green: the next box of any band that is not full. Free yellow: the next box of a yellow row you started. Free red: a 1 in any open pot.'],
+    score: 'Blue: 1, 2, 4, 7, 10, 14, 19, 25 for 1 to 8 boxes. Green: 1 a box and 4 more for a full band. Yellow: a full row scores its number. Red: a pot that hit scores its target. Each cross: minus 3.' },
+};
+const verName = v => `V${v}: ${VERSIONS[v].name}`;
+
+// ---- State: saved on every change so a refresh or a sleeping phone loses nothing. It belongs to whoever was signed in.
+// Signed out on a development Worker, ?as=alice keeps one person per name (Lowdown's way), so several tabs can play;
+// each dev player keeps their own autosave and room memory.
+const as = new URLSearchParams(location.search).get('as');
+const DEV = window.NL_CONFIG === null && !!as && /^[a-z0-9]{1,20}$/i.test(as) ? `-${as}` : '';
+const KEY = 'nl-chain-v1' + DEV;
+const me = NL.identity();
+let S = { names: me ? [me.displayName] : [], version: 1, g: null, saveId: null, createdAt: null, off: null, owner: NL.person(), play: 'phone', myName: me?.displayName || '' };
+const okGame = s => !!s && Array.isArray(s.names) && checkState(s.g) && s.g.names.length === s.names.length;
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && Array.isArray(saved.names) && (saved.g === null || okGame(saved)) && (!saved.owner || saved.owner === S.owner)) S = { ...S, ...saved, owner: S.owner };
+  const o = S.off;
+  if (o && !(Array.isArray(o.v) && o.v.length === S.names.length && Array.isArray(o.cand) && o.cand.length && o.cand.every(i => i in o.v))) S.off = null;
+} catch {}
+if (S.play !== 'online') S.play = 'phone';
+if (!VERSIONS[S.version]) S.version = 1;
+if (typeof S.myName !== 'string') S.myName = '';
+S.names = S.names.filter(n => typeof n === 'string').slice(0, MAX);
+// UI only, never saved: the number picked (sel), whose sheet is shown (view), and the dice still turning.
+let sel = null, view = null, rolling = false, shownRoll = null;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(inRoom() ? { ...S, ...O.local } : S)); } catch {} };
+NL.ready.then(i => {
+  if (!me && i?.displayName && !S.names.length && S.g === null && !inRoom()) S.names.push(i.displayName);
+  if (!S.myName && i?.displayName) S.myName = i.displayName;
+  if (!S.g) render();
+});
+NL.account($('account'));
+
+// One phone: every game change goes through here.
+function change(fn) {
+  const next = fn(S.g);
+  if (next === S.g) return false;
+  S.g = next;
+  render();
+  return true;
+}
+function start() {
+  S.names = S.names.map(n => n.trim()).filter(Boolean).slice(0, MAX);
+  if (!S.names.length) return render();
+  Object.assign(S, { g: null, saveId: null, createdAt: null, off: null });
+  if (S.names.length === 1) return begin(0); // one player: nobody to roll against
+  S.off = { cand: S.names.map((_, i) => i), v: S.names.map(() => null), tied: null, rounds: [] };
+  scrollTo(0, 0);
+  render();
+}
+function begin(first) {
+  S.g = newGame({ version: S.version, names: S.names.slice(), first, firstRolls: S.off?.rounds || [] });
+  S.off = null;
+  shownRoll = null; view = null; sel = null;
+  scrollTo(0, 0);
+  render();
+}
+
+// ---- Saved games, through the shared NL.saves adapter.
+async function saveGame() {
+  const now = new Date().toISOString();
+  if (!S.saveId) Object.assign(S, { saveId: crypto.randomUUID(), createdAt: now });
+  if (!S.createdAt) S.createdAt = (await NL.saves.get(S.saveId).catch(() => null))?.createdAt || now;
+  return NL.saves.put({
+    schemaVersion: 1, id: S.saveId, game: 'chain', personPublicId: NL.person(),
+    title: listOf(S.names), status: S.g.phase === 'over' ? 'finished' : 'in_progress',
+    createdAt: S.createdAt, updatedAt: now,
+    state: { names: S.names, g: S.g },
+  });
+}
+async function resume(id) {
+  const r = await NL.saves.get(id).catch(() => null);
+  if (!r || !okGame(r.state)) {
+    savesNote = 'Could not open that save. Check your connection and try again.';
+    return drawSaves();
+  }
+  const { names, g } = r.state;
+  Object.assign(S, { names, version: g.version, g, off: null, saveId: r.id, createdAt: r.createdAt });
+  view = null; sel = null; shownRoll = null;
+  render();
+}
+function saveStatus({ names, g }) {
+  const w = winners(g).map(p => names[p]), two = w.length > 1;
+  return `V${g.version} · ` + (g.phase === 'over' ? `Finished, ${listOf(w)} ${two ? 'tied' : 'won'}` : `Roll ${Math.min(g.n + (g.phase === 'roll'), g.rolls)} of ${g.rolls}, ${listOf(w)} ${two ? 'lead' : 'leads'}`);
+}
+
+let shown = NL.saves.cached('chain'), loadingSaves = !shown, savesNote = '';
+const newestFirst = (a, b) => b.updatedAt.localeCompare(a.updatedAt);
+const NOT_SYNCED = { save_limit: 'Not synced: 200 saves is the limit, delete one', too_large: 'Not synced: too large to upload', refused: 'Not synced: the server refused it' };
+const OPEN_KEY = 'nl-chain-saved-open';
+try { $('savedGroup').open = sessionStorage.getItem(OPEN_KEY) === '1'; } catch {}
+$('savedGroup').ontoggle = () => { try { sessionStorage.setItem(OPEN_KEY, $('savedGroup').open ? '1' : '0'); } catch {} };
+async function refreshSaves() {
+  try {
+    shown = await NL.saves.list('chain');
+    savesNote = '';
+  } catch {
+    savesNote = shown ? 'Could not reach the server. Showing the last known list.' : 'Could not load saved games.';
+  }
+  loadingSaves = false;
+  drawSaves();
+}
+addEventListener('nl-saves', () => { if (!S.g) refreshSaves(); });
+function drawSaves() {
+  const recs = (shown || []).filter(r => okGame(r.state)), group = $('savedGroup');
+  group.hidden = S.play === 'online' || (!loadingSaves && !savesNote && !recs.length);
+  group.setAttribute('aria-busy', loadingSaves);
+  $('savedSummary').replaceChildren('Saved games', loadingSaves ? el('span', 'skeleton count') : recs.length ? ` (${recs.length})` : '');
+  $('savedNote').textContent = savesNote;
+  $('savedNote').hidden = !savesNote;
+  if (savesNote && !shown) {
+    const retry = el('button', 'btn', 'Try again');
+    retry.onclick = () => { loadingSaves = true; savesNote = ''; drawSaves(); refreshSaves(); };
+    $('saves').replaceChildren(retry);
+    return;
+  }
+  const skeleton = () => { const li = el('li', 'loading'); li.append(el('span', 'skeleton line')); return li; };
+  $('saves').replaceChildren(...(loadingSaves ? [skeleton(), skeleton()] : recs.map(saveRow)));
+}
+function saveRow(r) {
+  const li = el('li'), open = el('button', 'resume'), del = el('button');
+  const when = new Date(r.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const sync = r.pending ? ` · ${NOT_SYNCED[r.pending] || 'Not synced yet'}` : '';
+  open.append(el('strong', '', r.title), el('span', '', `${saveStatus(r.state)} · ${when}${sync}`));
+  open.onclick = () => resume(r.id);
+  // Two-step delete in place (Bank's): the X turns into Delete until the confirm tap, a tap elsewhere, or 4 seconds.
+  let disarm = null;
+  const arm = on => {
+    disarm?.();
+    disarm = null;
+    del.className = on ? 'btn danger' : 'circle remove';
+    del.replaceChildren(on ? 'Delete' : xIcon());
+    del.setAttribute('aria-label', on ? `Confirm delete ${r.title}` : `Delete ${r.title}`);
+    if (!on) return;
+    const away = e => { if (!del.contains(e.target)) arm(false); };
+    const timer = setTimeout(() => arm(false), 4000);
+    document.addEventListener('pointerdown', away, true);
+    disarm = () => { clearTimeout(timer); document.removeEventListener('pointerdown', away, true); };
+  };
+  del.onclick = () => {
+    if (!disarm) return arm(true);
+    arm(false);
+    removeSave(r);
+  };
+  arm(false);
+  li.append(open, del);
+  return li;
+}
+async function removeSave(r) {
+  shown = (shown || []).filter(x => x.id !== r.id);
+  savesNote = '';
+  drawSaves();
+  try {
+    await NL.saves.remove(r.id);
+    shown = (shown || []).filter(x => x.id !== r.id);
+  } catch {
+    shown = [...(shown || []).filter(x => x.id !== r.id), r].sort(newestFirst);
+    savesNote = 'Could not delete that save. Check your connection and try again.';
+  }
+  drawSaves();
+}
+
+// ---- The version picker (the prototype's picker.html): the chosen board, its zone rules, and all five to choose from.
+// onPick null: shown, not chosen (a guest in a room sees the host's pick).
+const boardImgs = (n, alt) => [['lt', 'light'], ['dk', 'dark']].map(([c, t]) => { const i = el('img', c); i.src = `boards/v${n}-${t}.webp`; i.alt = alt; i.decoding = 'async'; return i; });
+function drawPicker(box, v, onPick) {
+  const big = el('button', 'board'), info = el('div'), rules = el('ul', 'zl'), m = META[v];
+  big.setAttribute('aria-label', `Enlarge the ${verName(v)} board`);
+  big.append(...boardImgs(v, `${verName(v)} board`));
+  big.onclick = () => { $('boardTitle').textContent = verName(v); $('boardBig').replaceChildren(...boardImgs(v, `${verName(v)} board`)); $('boardSheet').showModal(); };
+  rules.append(...[['blue', m.b], ['green', m.g], ['yellow', 'Triples'], ['red', m.r]].map(([c, words]) => {
+    const li = el('li'), dot = el('i'); dot.style.background = `var(--${c})`; li.append(dot, words); return li;
+  }));
+  info.append(el('strong', '', verName(v)), rules);
+  const chosen = el('div', 'chosen');
+  chosen.append(big, info);
+  const parts = [chosen];
+  if (onPick) {
+    const thumbs = el('div', 'thumbs');
+    thumbs.setAttribute('role', 'group');
+    thumbs.setAttribute('aria-label', 'Choose a version');
+    for (const n of [1, 2, 3, 4, 5]) {
+      const b = el('button'), f = el('span', 'board');
+      b.setAttribute('aria-label', verName(n));
+      b.setAttribute('aria-pressed', n === v);
+      b.disabled = busy;
+      f.append(...boardImgs(n, ''));
+      b.append(f, el('span', null, 'V' + n));
+      b.onclick = () => onPick(n);
+      thumbs.append(b);
+    }
+    parts.push(thumbs);
+  }
+  box.replaceChildren(...parts);
+}
+$('boardDone').onclick = () => $('boardSheet').close();
+
+// ---- Online (docs/plans/chain-spec-owner-2026-12-29.md). The server holds the game and rolls the dice; this phone shows
+// the server's view (put in S.g, so the same screen draws it) and remembers the room it is in, to offer a rejoin.
+const ROOM = 'nl-chain-room' + DEV, IN_ROOM = 'nl-chain-in-room';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const REASONS = {
+  full: 'That room is full: five players is the most.', not_your_turn: 'It is not your turn.',
+  not_away: 'They are back, so they can play their own turn.', not_started: 'The game has not started.',
+  stale: 'That roll is over. Here is the sheet now.', illegal: 'That is not allowed now.', not_host: 'Only the host can change that.', started: 'The game has started.',
+};
+const why = r => REASONS[r] || reasonText(r);
+async function auth(fresh) {
+  if (!DEV) return browserAuth(fresh);
+  let id = null;
+  try { id = localStorage.getItem(`nl-chain-dev-${as}`); } catch {}
+  if (!UUID.test(id ?? '')) { id = crypto.randomUUID(); try { localStorage.setItem(`nl-chain-dev-${as}`, id); } catch {} }
+  return { 'X-NL-Dev-Person': id };
+}
+let O = { view: null, off: null, local: null, error: '', net: 'ok' }, busy = false;
+function inRoom() { return !!O.view; }
+const net = createNet({
+  base: '/api/chain/rooms', fetch: (...a) => fetch(...a), auth, doc: document, win: window,
+  onView: adoptView,
+  onState: s => { O.net = s; render(); },
+  onGone: w => leaveRoom(w ? why(w) : 'That room is gone: everyone left, or it was idle for a day.', !!w),
+});
+const roomMemory = () => { try { const r = JSON.parse(localStorage.getItem(ROOM)); return r && UUID.test(r.id) && /^[A-Z]{6}$/.test(r.code) ? r : null; } catch { return null; } };
+const remember = r => { try { localStorage.setItem(ROOM, JSON.stringify(r)); sessionStorage.setItem(IN_ROOM, r.id); } catch {} };
+const forgetRoom = () => { try { localStorage.removeItem(ROOM); sessionStorage.removeItem(IN_ROOM); } catch {} };
+function leaveRoom(message = '', keep = false) {
+  net.close();
+  if (!keep) forgetRoom();
+  if (O.local) Object.assign(S, O.local);
+  O = { view: null, off: null, local: null, error: message, net: 'ok' };
+  rolling = false; view = null; sel = null; shownRoll = null;
+  render();
+}
+function adoptView(v) {
+  if (!v) return;
+  const first = !inRoom(), was = O.view?.game, g = v.game;
+  if (first) O.local = { names: S.names, version: S.version, g: S.g };
+  O.view = v;
+  remember({ id: v.room.id, code: v.room.code });
+  if (!g) O.off = null;
+  else if (g.rollOff) O.off = g.rollOff;
+  else if (was?.rollOff) O.off = { names: g.names, rounds: g.firstRolls, cur: g.names.map(() => null), win: g.first };
+  const game = g?.rollOff ? null : g;
+  Object.assign(S, { names: game ? game.names : v.room.seats.map(s => s.name), version: game ? game.version : v.room.version, g: game });
+  render();
+}
+async function onlineSend(action) {
+  if (busy) return false;
+  busy = true;
+  O.error = '';
+  render();
+  const r = await net.send(action);
+  busy = false;
+  if (!r.ok) O.error = why(r.reason);
+  render();
+  return r.ok;
+}
+async function enterRoom(kind) {
+  const name = S.myName.trim();
+  if (!name) { O.error = 'Enter your name first.'; render(); $('meName').focus(); return; }
+  if (busy) return;
+  busy = true; O.error = ''; render();
+  const r = kind === 'create' ? await net.create({ name, version: S.version }) : await net.join({ code: $('joinCode').value.trim().toUpperCase(), name });
+  busy = false;
+  O.error = r.ok ? '' : why(r.reason);
+  render();
+}
+async function leaveSeat() {
+  if (busy) return;
+  busy = true;
+  const r = await net.send({ type: 'LEAVE' });
+  busy = false;
+  if (r.ok || r.reason === 'not_found') leaveRoom();
+  else { O.error = why(r.reason); render(); }
+}
+function renderOnlineSetup() {
+  const mem = roomMemory();
+  $('onlineNote').textContent = O.error;
+  $('onlineNote').hidden = !O.error;
+  $('rejoinBox').hidden = !mem;
+  if (mem) $('rejoinNote').textContent = `You were in room ${mem.code}. Your seat is kept while the game lasts.`;
+  if (document.activeElement !== $('meName')) $('meName').value = S.myName;
+  for (const id of ['create', 'join', 'rejoin']) $(id).disabled = busy;
+}
+$('meName').oninput = () => { S.myName = $('meName').value; save(); };
+$('create').onclick = () => enterRoom('create');
+$('joinCode').oninput = () => { const i = $('joinCode'), v = i.value.replace(/\s/g, '').toUpperCase(); if (v !== i.value) i.value = v; };
+$('joinRow').onsubmit = e => {
+  e.preventDefault();
+  if (!/^[A-Za-z]{6}$/.test($('joinCode').value.trim())) { O.error = 'A room code is six letters.'; render(); return; }
+  enterRoom('join');
+};
+$('rejoin').onclick = () => { const m = roomMemory(); if (m) { O.error = ''; net.open(m.id); } };
+$('forget').onclick = () => { forgetRoom(); render(); };
+
+function renderLobby() {
+  const v = O.view, r = v.room, host = v.you === r.host, n = r.seats.length;
+  $('roomCode').textContent = r.code;
+  $('roomCode').setAttribute('aria-label', `Room code ${[...r.code].join(' ')}`);
+  $('seatCount').textContent = `${n} of ${MAX} seated`;
+  $('lobbySeats').replaceChildren(...r.seats.map((s, i) => {
+    const li = el('li'), dot = el('span', 'dot');
+    dot.style.setProperty('--pc', pcOf(i));
+    li.append(dot, el('strong', '', s.name), el('span', 'pill', i === r.host ? 'Host' : s.connected ? 'Ready' : 'Away'));
+    return li;
+  }));
+  $('lobbyVerNote').textContent = host ? 'You choose' : `${r.seats[r.host]?.name || 'The host'} chooses`;
+  drawPicker($('lobbyPicker'), r.version, host ? n2 => { if (n2 !== r.version) onlineSend({ type: 'setVersion', version: n2 }); } : null);
+  $('startRoom').hidden = !host;
+  $('startRoom').disabled = busy || n < 2;
+  $('startRoom').textContent = n < 2 ? 'Waiting for players' : `Start game with ${n}`;
+  $('lobbyWait').hidden = host;
+  $('lobbyWait').textContent = `Waiting for ${r.seats[r.host]?.name || 'the host'} to start.`;
+  $('lobbyErr').textContent = O.error;
+  $('lobbyErr').hidden = !O.error;
+}
+$('startRoom').onclick = () => onlineSend({ type: 'START' });
+$('leaveLobby').onclick = leaveSeat;
+const shareNote = text => { $('shareNote').textContent = text; $('shareNote').hidden = false; };
+$('share').onclick = async () => {
+  const code = O.view.room.code, url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}?room=${code}`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Chain sheet', text: `Join my Chain sheet game: room ${code}`, url }); return; }
+    await navigator.clipboard.writeText(url);
+    shareNote('Link copied.');
+  } catch (e) { if (e?.name !== 'AbortError') shareNote(`Copy this link: ${url}`); }
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(O.view.room.code); shareNote('Code copied.'); } catch { shareNote(`The code is ${O.view.room.code}.`); }
+};
+
+// ---- Dice: three of Crossix's cubes for the roll, and one for the roll for first.
+const SLOTS = [0, 1, 2].map(() => el('div', 'slot'));
+$('dice').append(...SLOTS);
+const DICE = SLOTS.map(mountDie);
+// A die shown for the first time has no pose to turn from (its slot hid it): show it on some face first.
+const showFirst = die => { const s = die.parentNode; if (!s.classList.contains('on')) { s.classList.add('on'); showDie(die, d6(), 0); } };
+
+// ---- Who goes first on this phone: a die for each player in their row, all rolled with one tap (Triad's).
+const leaders = (cand, v) => { const top = Math.max(...cand.map(i => v[i])); return cand.filter(i => v[i] === top); };
+const offDice = [];
+const offDie = i => offDice[i] ??= mountDie(el('div', 'slot'));
+const offShown = (o, i) => o.v[i] ?? o.rounds?.findLast(r => r[i] != null)?.[i] ?? null; // this round's die, else the last
+function offRolled(who, vals) {
+  const o = S.off;
+  who.forEach((c, k) => { o.v[c] = vals[k]; });
+  o.rounds = [...(o.rounds || []), o.v.slice()];
+  o.cand = leaders(o.cand, o.v);
+  o.tied = null;
+  if (o.cand.length > 1) { o.tied = o.v[o.cand[0]]; o.cand.forEach(c => o.v[c] = null); }
+  render();
+}
+let offSpin = 0;
+$('offRoll').onclick = () => {
+  if (inRoom()) return onlineSend({ type: 'firstRoll' });
+  const o = S.off, who = o.cand.filter(c => o.v[c] === null);
+  if (rolling || o.cand.length < 2 || !who.length) return;
+  const vals = who.map(() => d6());
+  rolling = !still();
+  buzz([8, 40, 8]);
+  render();
+  Promise.all(who.map((c, k) => {
+    const d = offDie(c);
+    showFirst(d);
+    d.dataset.v = vals[k];
+    return showDie(d, vals[k], 2, k);
+  })).then(() => { rolling = false; if (S.off === o) offRolled(who, vals); });
+};
+$('offGo').onclick = () => { if (inRoom()) { O.off = null; return render(); } begin(S.off.cand[0]); };
+$('offBack').onclick = () => { S.off = null; render(); };
+function renderOff() {
+  if (inRoom()) return renderOnlineOff();
+  $('offBack').hidden = false;
+  const o = S.off, win = o.cand.length === 1 ? o.cand[0] : null;
+  // The rows are rebuilt only between rolls: moving a die mid-roll would stop it turning.
+  if (!rolling) $('offList').replaceChildren(...S.names.map((n, i) => {
+    const li = el('li', i === win ? 'now' : o.cand.includes(i) ? '' : 'out'), d = offDie(i), slot = d.parentNode, v = offShown(o, i);
+    slot.classList.toggle('on', v !== null);
+    if (v !== null && d.dataset.v !== String(v)) { d.dataset.v = v; showDie(d, v, 0); }
+    slot.setAttribute('role', 'img');
+    slot.setAttribute('aria-label', v === null ? 'Not rolled yet' : `Rolled ${v}`);
+    li.append(el('span', 'name', n), slot);
+    return li;
+  }));
+  $('offMsg').textContent = win !== null ? `${S.names[win]} goes first.` : rolling ? '\u00a0'
+    : o.tied ? `Tied on ${o.tied}, so ${listOf(o.cand.map(i => S.names[i]))} roll again.` : 'One tap rolls a die for everyone.';
+  $('offRoll').textContent = o.tied ? 'Roll again' : 'Roll';
+  $('offRoll').hidden = win !== null;
+  $('offRoll').disabled = rolling;
+  $('offGo').hidden = win === null;
+}
+// Online: everyone taps Roll on their own phone and the server rolls. Anyone can roll for a phone away a minute.
+function renderOnlineOff() {
+  const o = O.off, you = O.view.you, seats = O.view.room.seats, isDone = o.win != null;
+  const who = isDone ? [] : o.rounds.reduce((cand, r) => leaders(cand, r), o.names.map((_, i) => i));
+  const todo = who.filter(i => o.cur[i] === null);
+  const shownV = i => o.cur[i] ?? (who.includes(i) ? null : o.rounds.findLast(r => r[i] !== null)?.[i] ?? null);
+  // Each row has its own die (as on one phone); a new roll, anyone's, spins that die.
+  o.names.forEach((_, i) => {
+    const v = shownV(i), d = offDie(i), key = `${o.rounds.filter(r => r[i] !== null).length + (o.cur[i] !== null)}:${v}`;
+    if (v === null) { d.parentNode.classList.remove('on'); d.dataset.shown ??= ''; return; }
+    if (d.dataset.shown === key) return;
+    const fresh = d.dataset.shown !== undefined; // first draw (a join or reload) shows the die still
+    d.dataset.shown = key; showFirst(d);
+    if (fresh && !still()) { offSpin = Date.now() + 800; setTimeout(render, 810); }
+    showDie(d, v, fresh && !still() ? 2 : 0, i);
+  });
+  const spinning = Date.now() < offSpin, fin = isDone && !spinning;
+  $('offBack').hidden = true;
+  $('offRoll').textContent = 'Roll';
+  $('offList').replaceChildren(...o.names.map((n, i) => {
+    const li = el('li', (fin ? o.win === i : i === you && who.includes(i)) ? 'now' : isDone || who.includes(i) ? '' : 'out');
+    li.append(el('span', 'name', i === you ? `${n} (you)` : n));
+    if (todo.includes(i) && i !== you && !seats[i]?.connected) {
+      const b = el('button', 'btn', 'Roll for them');
+      b.setAttribute('aria-label', `Roll for ${n}, who is away`);
+      b.disabled = busy;
+      b.onclick = () => onlineSend({ type: 'skip', seat: i });
+      li.append(b);
+    }
+    const slot = offDie(i).parentNode, v = shownV(i);
+    slot.setAttribute('role', 'img');
+    slot.setAttribute('aria-label', v === null ? 'Not rolled yet' : `Rolled ${v}`);
+    li.append(slot);
+    return li;
+  }));
+  const tied = !isDone && o.rounds.length ? `${listOf(who.map(i => o.names[i]))} tied on ${o.rounds.at(-1)[who[0]]} and roll again. ` : '';
+  $('offMsg').textContent = O.error ? O.error : spinning ? '\u00a0' : isDone ? `${o.names[o.win]} rolled highest and goes first.`
+    : tied + (todo.includes(you) ? 'Tap Roll.' : `Waiting for ${listOf(todo.map(i => o.names[i]))} to roll.`);
+  $('offRoll').hidden = !todo.includes(you);
+  $('offRoll').disabled = busy;
+  $('offGo').hidden = !fin;
+}
+
+// ---- Haptics (Crossix's): navigator.vibrate, or on iPhone a hidden switch checkbox, only after a real tap.
+// shortcut: iOS gets one tick for any pattern, and only inside a tap; revisit if Safari ships vibrate().
+const buzz = p => {
+  if (navigator.userActivation?.hasBeenActive === false) return;
+  try {
+    if (navigator.vibrate) { navigator.vibrate(p); return; }
+    const label = el('label'), input = el('input');
+    input.type = 'checkbox'; input.setAttribute('switch', ''); label.ariaHidden = 'true'; label.style.display = 'none';
+    label.append(input); document.head.append(label); label.click(); label.remove();
+  } catch {}
+};
+
+// ---- The sheet, drawn for each version as the prototype draws it. can: box -> the number a tap writes there.
+let sheetKey = '', sheetFor = '', lastFilled = null;
+function drawSheet(g, p, can) {
+  const s = g.sheets[p], v = g.version, R = VERSIONS[v], m = META[v];
+  const key = JSON.stringify([v, p, s, [...can]]), same = `${v}:${p}`;
+  if (key === sheetKey) return;
+  const sameSheet = sheetFor === same;
+  sheetKey = key; sheetFor = same;
+  const box = $('sheet');
+  box.innerHTML = `<div class="zone z-b"><h3><span>${m.heads[0]}</span><b id="sb">0</b></h3><div class="zb" id="zb"></div></div>
+    <div class="mid"><div class="zone z-g"><h3><span>${m.heads[1]}</span><b id="sg">0</b></h3><div class="zg" id="zg"></div></div>
+    <div class="zone z-y"><h3><span>Yellow: triples</span><b id="sy">0</b></h3><div class="zy" id="zy"></div></div></div>
+    <div class="zone z-r"><h3><span>${m.heads[2]}</span><span class="pens" id="pens"></span>${v === 1 || v === 3 ? '' : '<b id="sr">0</b>'}</h3><div class="zr" id="zr"></div></div>`;
+  $('sheetBox').className = 'v' + v; // the version's own layout rules (.v2 .zg and so on)
+  const cell = (t, text, cls, label) => {
+    const b = el('button', 'cell' + (cls ? ' ' + cls : ''));
+    if (text != null && text !== '') b.append(text);
+    if (can.has(t)) { b.classList.add('can'); b.dataset.t = t; b.setAttribute('aria-label', label + (can.get(t) ? `: write ${can.get(t)}` : ': free mark')); }
+    else { b.disabled = true; b.setAttribute('aria-label', label); }
+    return b;
+  };
+  const frame = (z, row, col) => { const f = el('span', 'grp'); f.setAttribute('aria-hidden', 'true'); const span = x => typeof x === 'number' ? x + ' / span 1' : x; f.style.gridRow = span(row); f.style.gridColumn = span(col); z.append(f); };
+  const hint = (n, sm) => el('span', 'hint' + (sm ? ' sm' : ''), n);
+  const dot = k => el('span', 'bd b-' + k);
+  const lb = (k, got) => el('span', 'lb b-' + k + (got ? ' got' : ''));
+  const D = c => c != null ? 'done' : '';
+  const zb = $('zb'), zg = $('zg'), zy = $('zy'), zr = $('zr'), sc = R.score(s);
+  // Blue: eight boxes in every version; the hints differ.
+  for (let i = 0; i < 8; i++) {
+    const x = s.b[i], nxt = i === s.b.length;
+    let h = '', lab = `Blue box ${i + 1}${x != null ? ', ' + x : ''}`;
+    if (x == null && v === 2 && i) { h = el('i', 'chev ' + (i % 2 ? 'up' : 'dn')); lab += `, must be ${i % 2 ? 'higher' : 'lower'} than the last`; }
+    if (x == null && v === 3 && nxt && i) h = hint(R.needOdd(s) ? 'odd' : 'even', true);
+    if (x == null && v === 5 && nxt && i) { const k = s.b[i - 1] % 2 ? 'even' : 'odd'; h = hint(k); lab += ', needs ' + k; }
+    const c = cell(nxt ? 'b' : 'b-', x ?? h, D(x), lab);
+    if ({ 3: 'g', 6: 'g', 8: 'y' }[i + 1]) c.append(dot({ 3: 'g', 6: 'g', 8: 'y' }[i + 1]));
+    zb.append(c);
+  }
+  // Yellow: four rows of three on a faint tray each, in every version.
+  s.y.forEach((row, r) => {
+    for (let c = 0; c < 3; c++) {
+      const x = row[c];
+      zy.append(cell(c === row.length ? 'y' + r : 'y-', x ?? (row.length && c > row.length - 1 ? hint(String(row[0])) : ''), D(x), `Yellow row ${r + 1} box ${c + 1}${x != null ? ', ' + x : ''}`));
+    }
+    zy.append(lb('b', row.length === 3));
+    frame(zy, r + 1, '1 / 4');
+  });
+  SHEETS[v]({ s, R, sc, zg, zr, cell, frame, hint, dot, lb, D });
+  $('sb').textContent = sc.blue; $('sg').textContent = sc.green; $('sy').textContent = sc.yellow;
+  if ($('sr')) $('sr').textContent = sc.red;
+  const pens = $('pens');
+  pens.replaceChildren('Crosses');
+  for (let i = 0; i < Math.max(3, s.pen); i++) pens.append(el('i', i < s.pen ? 'x' : '', i < s.pen ? 'x' : ''));
+  pens.setAttribute('aria-label', `${s.pen} cross${s.pen === 1 ? '' : 'es'}, minus ${3 * s.pen}`);
+  // A box filled since the last drawing of this same sheet pops once.
+  const cells = [...box.querySelectorAll('.cell')], filled = cells.map(c => c.classList.contains('done'));
+  if (sameSheet && lastFilled?.length === filled.length && !still()) cells.forEach((c, i) => { if (filled[i] && !lastFilled[i]) c.classList.add('new'); });
+  lastFilled = filled;
+}
+const SHEETS = {
+  1({ s, R, sc, zg, zr, cell, hint, dot, lb, D }) {
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) { const i = r * 3 + c, n = R.GREEN[i]; zg.append(cell('g' + i, s.g[i] ? String(n) : hint(String(n)), s.g[i] ? 'done' : '', `Green ${n}${s.g[i] ? ', done' : ''}`)); }
+      zg.append(lb('y', R.full(s, R.LINES[r])));
+    }
+    for (let c = 0; c < 3; c++) { const d = lb('r', R.full(s, R.LINES[3 + c])); d.classList.add('cb'); zg.append(d); }
+    zg.append(el('span'));
+    for (let i = 0; i < R.RED_N; i++) {
+      const x = s.r[i], c = cell(i === s.r.length ? 'r' : 'r-', x ?? '', D(x), `Red box ${i + 1}${x != null ? ', ' + x : ''}`);
+      if (R.RED_BONUS[i + 1]) c.append(dot(R.RED_BONUS[i + 1]));
+      zr.append(c);
+    }
+    const sum = el('span', 'sum' + (sc.sum > R.RED_CAP ? ' bust' : ''), String(sc.sum));
+    sum.setAttribute('aria-label', `Red total ${sc.sum}${sc.sum > R.RED_CAP ? ', over 30, scores nothing' : ''}`);
+    zr.append(sum);
+  },
+  2({ s, R, zg, zr, cell, frame, hint, lb }) {
+    // Green: five pairs as columns, top then bottom, each on a tray so the 13 reads from those two boxes.
+    for (let r = 0; r < 2; r++) for (let i = 0; i < R.PAIRS; i++) {
+      const p = s.g[i], x = p[r], need = r === 1 && p.length === 1 ? R.SUM - p[0] : null;
+      zg.append(cell(r === p.length ? 'g' + i : 'g-', x ?? (need != null ? hint(String(need)) : ''), x != null ? 'done' : '',
+        `Green pair ${i + 1} ${r ? 'bottom' : 'top'}${x != null ? ', ' + x : r ? ', needs ' + (need ?? '13 minus the top') : ''}`));
+    }
+    for (let i = 0; i < R.PAIRS; i++) zg.append(lb(R.PAIR_BONUS[i], s.g[i].length === 2));
+    for (let i = 0; i < R.PAIRS; i++) frame(zg, '1 / 3', i + 1);
+    R.POTS.forEach((tg, p) => {
+      const row = s.r[p], st = R.pot(s, p), miss = !st.open && !st.hit;
+      const lab = el('span', 'plab' + (miss ? ' bust' : ''), `${st.sum}/${tg}`);
+      lab.setAttribute('aria-label', `Pot ${tg}, total ${st.sum}${st.hit ? ', hit' : miss ? ', closed, scores nothing' : ''}`);
+      zr.append(lab);
+      for (let j = 0; j < R.POT_LEN; j++) {
+        const x = row[j];
+        zr.append(cell(x == null && st.open && j === row.length ? 'r' + p : 'r-', x ?? '', x != null ? 'done' + (miss ? ' dead' : '') : st.open ? '' : 'off', `Pot ${tg} box ${j + 1}${x != null ? ', ' + x : ''}`));
+      }
+      zr.append(lb(R.POT_BONUS[p], st.hit));
+      frame(zr, p + 1, '2 / 6');
+    });
+  },
+  3({ s, R, sc, zg, zr, cell, hint, dot, D }) {
+    R.GREEN.forEach((n, i) => {
+      const c = cell('g' + i, s.g[i] ? String(s.g[i]) : hint(n + 's'), s.g[i] ? 'done' : '', `Green multiple of ${n}${s.g[i] ? ', ' + s.g[i] : ''}`);
+      if (R.GREEN_BONUS[n]) c.append(dot(R.GREEN_BONUS[n]));
+      zg.append(c);
+    });
+    const range = i => i === s.r.length && i > 0 ? hint(`${Math.max(1, s.r[i - 1] - R.REACH)}-${Math.min(R.MAXN, s.r[i - 1] + R.REACH)}`, true) : '';
+    for (let i = 0; i < R.RED_N; i++) {
+      const x = s.r[i], c = cell(i === s.r.length ? 'r' : 'r-', x ?? range(i), D(x), `Red box ${i + 1}${x != null ? ', ' + x : ''}`);
+      if (R.RED_BONUS[i + 1]) c.append(dot(R.RED_BONUS[i + 1]));
+      zr.append(c);
+    }
+    const sum = el('span', 'sum', String(sc.red));
+    sum.setAttribute('aria-label', `Red score ${sc.red}`);
+    zr.append(sum);
+  },
+  4({ s, R, zg, zr, cell, frame, dot, lb }) {
+    s.g.forEach((band, r) => {
+      const B = R.BANDS[r];
+      zg.append(el('span', 'rng', `${B.lo}-${B.hi}`));
+      for (let c = 0; c < 3; c++) {
+        const x = band[c], k = cell(c === band.length ? 'g' + r : 'g-', x ?? '', x != null ? 'done' : '', `Green ${B.lo} to ${B.hi}, box ${c + 1}${x != null ? ', ' + x : ''}`);
+        if (c === 2) k.append(dot(B.bonus));
+        zg.append(k);
+      }
+      frame(zg, r + 1, '2 / 5');
+    });
+    s.r.forEach((h, r) => {
+      const sum = R.total(h), shut = !R.open(h);
+      for (let i = 0; i < R.HAND_N; i++) {
+        const x = h[i], c = cell(i === h.length && !shut ? 'r' + r : 'r-', x ?? '', x != null ? 'done' : shut ? 'shut' : '', `Red hand ${r + 1}, box ${i + 1}${x != null ? ', ' + x : ''}`);
+        if (i === 1) c.append(dot('b'));
+        zr.append(c);
+      }
+      const t = el('span', 'sum' + (sum > R.GOAL ? ' bust' : ''));
+      t.append(lb('g', sum === R.GOAL), el('span', 'tot', String(sum)));
+      t.setAttribute('aria-label', `Red hand ${r + 1} total ${sum}${sum > R.GOAL ? ', over 15, scores 0' : sum === R.GOAL ? ', exactly 15' : ''}`);
+      zr.append(t);
+      frame(zr, r + 1, '1 / 6');
+    });
+  },
+  5({ s, R, zg, zr, cell, frame, hint, lb }) {
+    R.BANDS.forEach(([lo, hi], r) => {
+      for (let c = 0; c < R.BAND_N; c++) {
+        const x = s.g[r][c];
+        zg.append(cell(c === s.g[r].length ? 'g' + r : 'g-', x != null ? (x ? String(x) : '\u2605') : hint(`${lo}-${hi}`), x != null ? 'done' : '', `Green ${lo} to ${hi}, box ${c + 1}${x != null ? ', ' + (x || 'free mark') : ''}`));
+      }
+      zg.append(lb(R.BAND_BONUS[r], s.g[r].length === R.BAND_N));
+      frame(zg, r + 1, '1 / 4');
+    });
+    s.r.forEach((p, i) => {
+      const st = R.potState(p, i), sum = R.potSum(p), row = el('div', 'pot ' + st + (st === 'open' ? '' : ' closed'));
+      const tg = el('span', 'tgt', String(R.POTS[i]));
+      tg.append(lb(R.POT_BONUS[i], st === 'hit'));
+      row.append(tg);
+      for (let c = 0; c < R.POT_N; c++) {
+        const x = p[c];
+        row.append(cell(st === 'open' && c === p.length ? 'r' + i : 'r-', x ?? '', x != null ? 'done' : '', `Pot ${R.POTS[i]} box ${c + 1}${x != null ? ', ' + x : ''}`));
+      }
+      const tot = el('span', 'tot', st === 'open' ? `${sum}/${R.POTS[i]}` : st === 'hit' ? `+${R.POTS[i]}` : String(sum));
+      tot.setAttribute('aria-label', `Pot ${R.POTS[i]}: ${st === 'open' ? 'total ' + sum : st === 'hit' ? 'hit, scores ' + R.POTS[i] : st === 'bust' ? 'over at ' + sum + ', scores 0' : 'full and short at ' + sum + ', scores 0'}`);
+      row.append(tot);
+      frame(row, 1, '2 / 6');
+      zr.append(row);
+    });
+  },
+};
+
+// ---- The play screen.
+// Whose sheet this phone plays: online, its own seat; on one phone, the first player still marking, the roller first.
+const curOf = g => g.phase !== 'mark' ? g.roller : g.names.map((_, k) => (g.roller + k) % g.names.length).find(p => !g.turns[p].done);
+const myIdx = g => inRoom() ? O.view.you : curOf(g);
+const nameOf = (g, i) => inRoom() && i === O.view.you ? 'You' : g.names[i];
+const away = i => inRoom() && i !== O.view.you && !O.view.room.seats[i]?.connected;
+let moveKey = '';
+
+function renderChips(g, mine, shownP) {
+  const box = $('chips');
+  if (box.children.length !== g.names.length) {
+    box.replaceChildren(...g.names.map((_, i) => {
+      const c = el('button', 'chip');
+      c.append(el('span'), el('b'));
+      c.onclick = () => { view = i === myIdx(S.g) ? null : i; render(); };
+      return c;
+    }));
+  }
+  const t = totals(g);
+  [...box.children].forEach((c, i) => {
+    const isMe = inRoom() && i === O.view.you, fin = g.phase === 'mark' && g.turns[i].done;
+    c.firstChild.textContent = isMe ? 'You' : g.names[i];
+    c.lastChild.textContent = fmt(t[i]);
+    c.setAttribute('aria-pressed', i === shownP);
+    c.classList.toggle('mover', i === g.roller);
+    c.classList.toggle('done', fin);
+    c.classList.toggle('off', away(i));
+    c.setAttribute('aria-label', `${g.names[i]}${isMe ? ' (you)' : ''}, ${t[i]} points${i === g.roller ? ', rolling player' : ''}${fin ? ', done this roll' : ''}${away(i) ? ', away' : ''}. Show their sheet.`);
+  });
+  // Keep the sheet's chip in view when the row scrolls sideways.
+  box.children[shownP]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  chipEdges();
+}
+const chipEdges = () => {
+  const b = $('chips');
+  b.classList.toggle('more-l', b.scrollLeft > 2);
+  b.classList.toggle('more-r', b.scrollLeft + b.clientWidth < b.scrollWidth - 2);
+};
+$('chips').addEventListener('scroll', chipEdges, { passive: true });
+addEventListener('resize', chipEdges);
+
+function renderGame() {
+  const g = S.g, on = inRoom(), mine = myIdx(g), R = VERSIONS[g.version];
+  if (view !== null && (view >= g.names.length || view === mine)) view = null;
+  const shownP = view ?? mine, viewing = view !== null;
+  const T = g.phase === 'mark' ? g.turns[mine] : null, isRoller = mine === g.roller;
+
+  // A new roll spins the dice on every phone; a reload or a rejoin shows them still.
+  if (!g.dice) { if (shownRoll === null) shownRoll = g.n; SLOTS.forEach(s => s.classList.remove('on')); }
+  else if (g.n !== shownRoll && !rolling) {
+    const spin = shownRoll !== null && !still();
+    shownRoll = g.n; sel = null;
+    if (spin) {
+      rolling = true; buzz([8, 40, 8]);
+      Promise.all(g.dice.map((d, k) => { showFirst(DICE[k]); return showDie(DICE[k], d, 2, k); })).then(() => { rolling = false; render(); });
+    } else g.dice.forEach((d, k) => { showFirst(DICE[k]); showDie(DICE[k], d, 0); });
+  }
+  if (g.dice) SLOTS.forEach((s, i) => s.classList.toggle('used', !!T && T.used.includes(i)));
+  $('dice').setAttribute('aria-label', !g.dice ? 'No roll yet' : rolling ? 'Dice rolling' : `Dice: ${g.dice.join(', ')}`);
+
+  const canMark = !!T && !T.done && !rolling && !viewing;
+  const myMove = !rolling && (g.phase === 'roll' ? isRoller : !!T && !T.done);
+  if (sel && (!canMark || T.queue.length || T.left < 1 || sel.dice.some(i => T.used.includes(i)))) sel = null;
+
+  // Your move begins: one buzz, once (online; on one phone the phone is always someone's move).
+  const mk = on && myMove ? `${g.n}:${g.phase}` : '';
+  if (mk && mk !== moveKey) buzz(20);
+  moveKey = mk;
+  const gm = $('game');
+  gm.classList.toggle('myturn', on && myMove && !viewing);
+  gm.classList.toggle('wait', on && !myMove && !viewing);
+  gm.classList.toggle('viewing', viewing);
+  gm.style.setProperty('--pc', pcOf(shownP));
+
+  renderChips(g, mine, shownP);
+
+  // Numbers on offer: one die or two added, leaving out dice already used.
+  const pk = $('picks'), opts = canMark && !T.queue.length && T.left > 0 ? picks(g.dice, T.used) : [];
+  const pkKey = JSON.stringify([g.n, opts.map(o => o.k), sel?.k]);
+  if (pk.dataset.key !== pkKey) {
+    const reveal = pk.dataset.n !== String(g.n) && opts.length;
+    pk.dataset.key = pkKey; pk.dataset.n = opts.length ? g.n : '';
+    pk.classList.toggle('pop', !!reveal && !still());
+    pk.replaceChildren(...opts.map(o => {
+      const b = el('button'), parts = o.dice.map(i => g.dice[i]);
+      b.append(String(o.v));
+      if (o.dice.length > 1) b.append(el('small', '', parts.join('+')));
+      b.setAttribute('aria-pressed', String(sel?.k === o.k));
+      b.setAttribute('aria-label', o.dice.length > 1 ? `${o.v}, ${parts.join(' plus ')}` : `${o.v}, one die`);
+      b.onclick = () => { sel = sel?.k === o.k ? null : o; render(); };
+      return b;
+    }));
+  }
+
+  // Boxes a tap writes in: the free mark's, else the picked number's.
+  const can = new Map();
+  if (canMark) {
+    if (T.queue.length) for (const f of R.freeTargets(g.sheets[mine], T.queue[0])) can.set(f.t, f.v);
+    else if (sel) for (const t of R.targets(g.sheets[mine], sel.v)) can.set(t, sel.v);
+  }
+  drawSheet(g, shownP, viewing ? new Map() : can);
+
+  // Status: one line, the prompt or who we wait for.
+  const say = $('say'), nm = el('b', '', g.names[mine]), waitFor = g.phase === 'mark' ? g.turns.flatMap((t, p) => t.done ? [] : [p]) : [g.roller];
+  say.replaceChildren();
+  const waitText = () => `Waiting for ${listOf(waitFor.map(p => g.names[p]))}${g.phase === 'roll' ? ' to roll' : ''}.`;
+  // On one phone the prompt names the player holding it; online it speaks to you.
+  const ask = (text, sep = ', ') => on ? say.append(text[0].toUpperCase() + text.slice(1)) : say.append(nm, sep + text);
+  if (on && O.error) say.append(el('span', 'err', O.error));
+  else if (viewing) { const b = el('b', '', g.names[shownP]); b.style.color = pcOf(shownP); say.append(b, `’s sheet, ${fmt(totals(g)[shownP])} points`); }
+  else if (rolling) say.append('Rolling the dice.');
+  else if (g.phase === 'roll') isRoller ? ask(on ? 'your roll. Tap Roll.' : 'roll the dice.') : say.append(waitText());
+  else if (T.done) say.append(waitText());
+  else if (T.queue.length) ask(`free ${ZONE[T.queue[0]]} mark. Tap a glowing ${ZONE[T.queue[0]]} box.`, ': ');
+  else if (T.left === 0) ask(isRoller ? 'both written. Tap Done.' : on ? 'written. Tap Done.' : 'tap Done to pass the phone.');
+  else if (sel) { const n = R.targets(g.sheets[mine], sel.v).length; say.append(n ? `${sel.v}: tap a glowing box.` : `${sel.v} fits nowhere. Pick another.`); }
+  else ask(isRoller ? (T.left === 2 ? `${on ? 'your roll: write' : 'write'} up to two numbers.` : 'one more number if you like.') : 'write one number, or pass.');
+  $('rollNo').textContent = `Roll ${Math.min(g.n + (g.phase === 'roll'), g.rolls)} of ${g.rolls}`;
+
+  // Buttons: Undo and the main one. A player who goes quiet for a minute can be skipped from here.
+  const mb = $('mainBtn'), ub = $('undoBtn');
+  const quiet = on && !viewing && !rolling && !myMove ? waitFor.find(away) : undefined;
+  ub.hidden = viewing;
+  ub.disabled = busy || rolling || !canUndo(g, mine) || viewing;
+  mb.classList.toggle('one', viewing);
+  mb.classList.toggle('away', quiet !== undefined);
+  mb.dataset.do = '';
+  mb.disabled = busy || rolling;
+  if (viewing) { mb.textContent = on ? 'Back to your sheet' : `Back to ${g.names[mine]}’s sheet`; mb.dataset.do = 'back'; }
+  else if (quiet !== undefined) { mb.textContent = g.phase === 'roll' ? `Skip ${g.names[quiet]}’s roll` : `Skip ${g.names[quiet]}, away`; mb.dataset.do = 'skip'; mb.dataset.seat = quiet; mb.setAttribute('aria-label', `${mb.textContent}: they have been away a minute`); }
+  else if (g.phase === 'roll') { mb.textContent = isRoller ? `Roll ${g.n + 1} of ${g.rolls}` : 'Waiting'; mb.dataset.do = isRoller ? 'roll' : ''; mb.disabled ||= !isRoller; }
+  else if (T.done) { mb.textContent = 'Waiting'; mb.disabled = true; }
+  else if (T.queue.length) { mb.textContent = 'Skip free mark'; mb.dataset.do = 'skipFree'; }
+  else { mb.textContent = isRoller && T.left === 2 ? 'Pass: minus 3' : !isRoller && T.left > 0 ? 'Pass' : 'Done'; mb.dataset.do = 'done'; }
+  if (quiet === undefined) mb.removeAttribute('aria-label');
+  fitSheet(g);
+}
+
+// The sheet fills the height left over, with no page scroll: its height is linear in --c (a box's height), so measure it
+// at two sizes, with the tray holding the most numbers it can (six, which may wrap), and solve for the size that fits.
+let fitKey = '';
+function fitSheet(g) {
+  const key = `${g.version}:${innerWidth}x${innerHeight}`;
+  if (key === fitKey) return;
+  fitKey = key;
+  const gm = $('game'), sb = $('sheetBox'), pk = $('picks'), root = document.documentElement;
+  const dummies = Array.from({ length: 6 }, () => { const b = el('button', '', '12'); b.append(el('small', '', '6+6')); b.style.visibility = 'hidden'; return b; });
+  const kept = [...pk.childNodes];
+  pk.replaceChildren(...dummies);
+  const at = c => { gm.style.setProperty('--c', c + 'px'); return sb.offsetHeight; };
+  const h30 = at(30), h40 = at(40), per = (h40 - h30) / 10 || 1;
+  const gap = parseFloat(getComputedStyle(gm).rowGap) || 0, act = document.querySelector('.actions').getBoundingClientRect();
+  const r = sb.getBoundingClientRect(), beside = act.left >= r.right || act.right <= r.left; // landscape: the sheet has its own column
+  const room = (beside ? innerHeight - 8 : act.top - gap) - r.bottom - Math.max(0, root.scrollHeight - innerHeight);
+  let c = Math.max(24, Math.min(56, Math.floor(40 + room / per)));
+  at(c);
+  while (c > 24 && root.scrollHeight > innerHeight) at(--c); // a few rows have a floor (V5's pots), so not quite linear
+  pk.replaceChildren(...kept);
+}
+addEventListener('resize', () => { fitKey = ''; if (S.g && !$('game').hidden) fitSheet(S.g); });
+
+// Taps on the sheet: a glowing box takes the free mark or the picked number.
+$('sheet').onclick = e => {
+  const b = e.target.closest('.cell.can');
+  const g = S.g;
+  if (!b || !g || g.phase !== 'mark' || view !== null) return;
+  const p = myIdx(g), t = b.dataset.t, T = g.turns[p], n = g.n;
+  if (T.queue.length) return inRoom() ? onlineSend({ type: 'free', n, box: t }) : change(x => free(x, p, t));
+  if (!sel) return;
+  const dice = sel.dice;
+  sel = null;
+  inRoom() ? onlineSend({ type: 'write', n, dice, box: t }) : change(x => write(x, p, dice, t));
+};
+$('mainBtn').onclick = () => {
+  const g = S.g, b = $('mainBtn'), on = inRoom();
+  if (!g || b.disabled) return;
+  const p = myIdx(g), n = g.n;
+  switch (b.dataset.do) {
+    case 'back': view = null; return render();
+    case 'skip': return onlineSend({ type: 'skip', seat: +b.dataset.seat });
+    case 'roll': return on ? onlineSend({ type: 'roll', n }) : change(x => roll(x, [d6(), d6(), d6()]));
+    case 'skipFree': return on ? onlineSend({ type: 'skipFree', n }) : change(x => skipFree(x, p));
+    case 'done': sel = null; buzz(8); return on ? onlineSend({ type: 'done', n }) : change(x => done(x, p));
+  }
+};
+$('undoBtn').onclick = () => {
+  const g = S.g;
+  if (!g || $('undoBtn').disabled) return;
+  sel = null;
+  inRoom() ? onlineSend({ type: 'undo', n: g.n }) : change(x => undo(x, myIdx(x)));
+};
+
+// ---- End of game (Crossix's finish reveal, from the prototype's kit): it counts up a column at a time for everyone,
+// re-sorting as it goes, only on the move that ends the game; a reload shows the final ranking at once.
+const COLS = [{ c: 'var(--blue)', label: 'Blue' }, { c: 'var(--green)', label: 'Green' }, { c: 'var(--yellow)', label: 'Yellow' }, { c: 'var(--red)', label: 'Red' }, { label: 'Crosses' }, { label: 'Total' }];
+const table = g => g.sheets.map((s, i) => { const sc = VERSIONS[g.version].score(s); return { name: nameOf(g, i), i, parts: [sc.blue, sc.green, sc.yellow, sc.red, sc.pen], total: sc.total }; });
+let revealN = 0, revealedFor = null, seenPlaying = false;
+function reveal({ rows, final, animate }) {
+  const list = $('reveal'), title = $('winLine'), skip = $('skipReveal'), after = $('after');
+  const my = ++revealN, live = () => my === revealN, N = 6, COUNT_MS = 1000, BEAT_MS = 500;
+  const Rw = rows.map(r => {
+    const row = el('li', 'rrow glass'), eq = el('div', 'eq'), who = el('span', 'who'), d = el('i', 'pdot');
+    d.style.setProperty('--pc', pcOf(r.i));
+    who.append(d, r.name);
+    const boxes = COLS.map((c, k) => { const b = el('span', k === 5 ? 't total' : 't', '0'); if (c.c) b.style.setProperty('--c', c.c); b.setAttribute('aria-label', c.label); return b; });
+    const op = t => el('i', 'op', t);
+    eq.append(boxes[0], op('+'), boxes[1], op('+'), boxes[2], op('+'), boxes[3], op('−'), boxes[4], op('='), boxes[5]);
+    const rank = el('span', 'rank', '');
+    row.append(rank, who, eq);
+    return { row, rank, boxes, target: [...r.parts, r.total], i: r.i };
+  });
+  const show = (r, col, v) => { r.boxes[col].textContent = col === 4 ? (v ? `−${v}` : '0') : fmt(v); };
+  const soFar = (r, cols) => cols >= N ? r.target[5] : r.target.slice(0, Math.min(cols, 4)).reduce((a, b) => a + b, 0) - (cols > 4 ? r.target[4] : 0);
+  const place = (cols, slide) => {
+    const before = new Map(Rw.map(r => [r, r.row.getBoundingClientRect().top]));
+    const sorted = [...Rw].sort((a, b) => soFar(b, cols) - soFar(a, cols) || a.i - b.i);
+    list.append(...sorted.map(r => r.row));
+    sorted.forEach(r => { r.rank.textContent = cols ? 1 + Rw.filter(o => soFar(o, cols) > soFar(r, cols)).length : ''; });
+    if (!slide || still()) return;
+    for (const r of Rw) { const dy = before.get(r) - r.row.getBoundingClientRect().top; if (dy) r.row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.2, .8, .2, 1)' }); }
+  };
+  const finish = () => {
+    revealN++;
+    list.replaceChildren(...Rw.map(r => r.row));
+    const best = Math.max(...Rw.map(r => r.target[5]));
+    Rw.forEach(r => {
+      r.target.forEach((v, col) => show(r, col, v));
+      r.boxes.forEach(b => b.classList.remove('now', 'mute'));
+      const win = r.target[5] === best;
+      r.row.classList.toggle('win', win); r.row.classList.toggle('dim', !win && Rw.length > 1); r.rank.classList.toggle('first', win);
+    });
+    place(N, false);
+    title.textContent = final; skip.hidden = true; after.hidden = false;
+  };
+  skip.onclick = e => { e.stopPropagation(); if (live()) finish(); };
+  list.onclick = () => { if (live() && !skip.hidden) finish(); };
+  if (!animate || still()) return finish();
+  list.replaceChildren(...Rw.map(r => r.row));
+  Rw.forEach(r => r.boxes.forEach(b => b.classList.add('mute')));
+  title.textContent = 'Final count'; skip.hidden = false; after.hidden = true;
+  const wait = ms => new Promise(res => setTimeout(res, ms));
+  (async () => {
+    await wait(400);
+    for (let col = 0; col < N && live(); col++) {
+      buzz(6);
+      Rw.forEach(r => { r.boxes[col].classList.remove('mute'); r.boxes[col].classList.add('now'); });
+      const max = Math.max(1, ...Rw.map(r => Math.abs(r.target[col])));
+      await new Promise(res => {
+        const t0 = performance.now();
+        const tick = () => {
+          if (!live()) return res();
+          const p = Math.min(1, (performance.now() - t0) / COUNT_MS), v = Math.floor(p * max);
+          Rw.forEach(r => show(r, col, Math.sign(r.target[col]) * Math.min(Math.abs(r.target[col]), v)));
+          p < 1 ? setTimeout(tick, 16) : res();
+        };
+        tick();
+      });
+      if (!live()) return;
+      Rw.forEach(r => { r.boxes[col].classList.remove('now'); r.boxes[col].classList.add('mute'); });
+      place(col + 1, true);
+      await wait(BEAT_MS);
+    }
+    if (!live()) return;
+    finish(); buzz([10, 60, 10]);
+  })();
+}
+function renderOver() {
+  const g = S.g, on = inRoom(), w = winners(g), key = JSON.stringify([g.names, totals(g)]);
+  const final = g.names.length === 1 ? `${totals(g)[0]} points` : on && w.length === 1 && w[0] === O.view.you ? 'You win' : w.length > 1 ? `Tie between ${listOf(w.map(p => g.names[p]))}` : `${g.names[w[0]]} wins`;
+  $('overWhy').textContent = `V${g.version} ${VERSIONS[g.version].name}. All ${g.rolls} rolls played.`;
+  if (revealedFor !== key) { revealedFor = key; reveal({ rows: table(g), final, animate: seenPlaying }); }
+  const voted = on ? O.view.room.rematch : [];
+  $('voteNote').hidden = !(on && voted.length);
+  $('voteNote').textContent = `${voted.length} of ${g.names.length} want to play again.`;
+  $('again').textContent = on && voted.includes(O.view.you) ? 'Waiting for the others' : 'Play again';
+  $('again').disabled = on && (busy || voted.includes(O.view.you));
+  $('edit').textContent = on ? 'Leave room' : 'Change players';
+}
+$('again').onclick = () => inRoom() ? onlineSend({ type: 'REMATCH' }) : start();
+const toSetup = () => { Object.assign(S, { g: null, saveId: null, createdAt: null, off: null }); view = null; sel = null; render(); refreshSaves(); };
+$('edit').onclick = () => inRoom() ? leaveSeat() : toSetup();
+
+// Keep the screen on while an online game is in play: a sleeping phone stops polling and shows as away.
+let wake = null;
+function keepAwake(on) {
+  if (!on) { const w = wake; wake = null; w?.then(s => s?.release()).catch(() => {}); return; }
+  if (wake || document.hidden || !navigator.wakeLock) return;
+  const p = wake = navigator.wakeLock.request('screen').then(
+    s => { s.addEventListener('release', () => { if (wake === p) wake = null; }); return s; },
+    () => { if (wake === p) wake = null; return null; });
+}
+const awake = () => inRoom() && !!O.view.game && O.view.room.phase !== 'over';
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(awake()); });
+
+// ---- Rendering
+const showPlay = NL.segmented($('playSeg'), v => { S.play = v; O.error = ''; render(); });
+const showTheme = NL.segmented($('themeSeg'), v => { NL.theme.set(v); showTheme(v); });
+NL.menu($('menu'));
+
+function renderSetup() {
+  const waiting = !NL.settled && !S.names.length;
+  const placeholder = () => { const li = el('li', 'loading'); li.setAttribute('aria-hidden', 'true'); li.append(el('span', 'skeleton line')); return li; };
+  $('roster').replaceChildren(...(waiting ? [placeholder()] : []), ...S.names.map((n, i) => {
+    const li = el('li'), dot = el('span', 'dot'), input = el('input'), rm = el('button', 'circle remove');
+    dot.style.setProperty('--pc', pcOf(i));
+    input.value = n; input.maxLength = 20;
+    input.setAttribute('aria-label', `Player ${i + 1} name`);
+    input.oninput = () => { S.names[i] = input.value; save(); gateStart(); };
+    rm.append(xIcon());
+    rm.setAttribute('aria-label', `Remove ${n || 'player ' + (i + 1)}`);
+    rm.onclick = () => { S.names.splice(i, 1); render(); };
+    li.append(dot, input, rm);
+    return li;
+  }));
+  $('add').hidden = S.names.length >= MAX;
+  $('rosterCount').textContent = `${S.names.length} of ${MAX}`;
+  gateStart();
+  const online = S.play === 'online';
+  showPlay(S.play);
+  $('playNote').textContent = online ? 'Everyone plays on their own phone in a room, two to five players. The host picks the version.' : 'Pass one phone around the table, one to five players.';
+  drawPicker($('picker'), S.version, n => { S.version = n; render(); });
+  for (const id of ['rosterGroup', 'start']) $(id).hidden = online;
+  for (const id of ['meGroup', 'create', 'joinGroup']) $(id).hidden = !online;
+  if (online) { $('startHint').hidden = true; renderOnlineSetup(); }
+  else $('onlineNote').hidden = $('rejoinBox').hidden = true;
+  drawSaves();
+}
+function gateStart() {
+  const ready = S.names.filter(n => n.trim()).length >= 1;
+  $('start').disabled = !ready;
+  $('startHint').hidden = ready || S.play === 'online';
+}
+
+function render() {
+  save();
+  const on = inRoom(), lobby = on && !O.view.game, off = on ? !!O.off : !S.g && !!S.off, playing = !!S.g && !off && !lobby;
+  const over = playing && S.g.phase === 'over';
+  keepAwake(awake());
+  $('setup').hidden = playing || off || lobby;
+  $('lobby').hidden = !lobby;
+  $('off').hidden = !off;
+  $('game').hidden = !playing || over;
+  $('over').hidden = !over;
+  $('gamesLink').hidden = playing;
+  for (const id of ['scoresBtn']) $(id).hidden = !playing || over;
+  $('endBtn').hidden = !(playing || (on && !lobby));
+  $('newGameBtn').hidden = !playing || over || on;
+  $('conn').hidden = !(on && O.net === 'offline');
+  if (!over) seenPlaying = playing; // the count-up plays only for a game this phone saw end, never on a reload
+  if (!playing) { revealedFor = null; sheetKey = sheetFor = ''; }
+  lobby ? renderLobby() : over ? renderOver() : playing ? renderGame() : off ? renderOff() : renderSetup();
+}
+
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const n = $('newName').value.trim();
+  if (!n || S.names.length >= MAX) return;
+  S.names.push(n);
+  $('newName').value = '';
+  render();
+  if (S.names.length < MAX) $('newName').focus();
+};
+$('start').onclick = start;
+
+// ---- Sheets. Esc and a backdrop click close them (for Exit that means keep playing).
+for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d) d.close(); };
+$('endBtn').onclick = () => {
+  const fin = S.g?.phase === 'over', online = inRoom();
+  $('endTitle').textContent = online ? (fin ? 'Leave the room?' : 'Leave this game?') : fin ? 'Leave the final scores?' : 'Leave this game?';
+  $('endNote').textContent = online ? (fin ? 'Your seat goes to whoever joins next.' : 'Your seat stays in the game, and the others can skip your turns. Rejoin from Online while the game lasts.')
+    : fin ? 'Save the result to see it again later.' : 'Save it to pick up later from Saved games.';
+  $('saveExit').hidden = online || !S.g;
+  $('discard').textContent = online ? 'Leave' : fin ? 'Exit without saving' : 'End without saving';
+  $('keep').textContent = fin ? 'Back to the scores' : 'Keep playing';
+  $('endSheet').showModal();
+};
+$('saveExit').onclick = async () => {
+  let saved;
+  try { saved = await saveGame(); } catch { $('endNote').textContent = 'Could not save on this device.'; return; }
+  shown = NL.saves.cached('chain') || [saved, ...(shown || []).filter(x => x.id !== saved.id)];
+  loadingSaves = false;
+  $('endSheet').close();
+  toSetup();
+};
+$('discard').onclick = () => {
+  $('endSheet').close();
+  if (!inRoom()) return toSetup();
+  if (O.view.room.phase === 'over') return leaveSeat();
+  leaveRoom('', true); // mid-game: the seat stays, so keep the room to rejoin
+};
+$('keep').onclick = () => $('endSheet').close();
+$('newGameBtn').onclick = () => { $('newErr').hidden = true; $('newSheet').showModal(); };
+$('saveNew').onclick = async () => {
+  try { await saveGame(); } catch { $('newErr').hidden = false; return; }
+  shown = NL.saves.cached('chain') || shown;
+  $('newSheet').close();
+  start();
+};
+$('newGo').onclick = () => { $('newSheet').close(); start(); };
+$('newKeep').onclick = () => $('newSheet').close();
+$('scoresBtn').onclick = () => {
+  const g = S.g;
+  $('scoresLede').textContent = `V${g.version} ${VERSIONS[g.version].name}, roll ${Math.min(g.n + (g.phase === 'roll'), g.rolls)} of ${g.rolls}. Zones, crosses and totals for everyone, live.`;
+  const rows = table(g), rank = r => 1 + rows.filter(o => o.total > r.total).length;
+  $('scoreList').replaceChildren(...[...rows].sort((a, b) => b.total - a.total || a.i - b.i).map(r => {
+    const li = el('li', rank(r) === 1 ? 'glass first' : 'glass'), subs = el('div', 'subs'), who = el('span', 'who'), d = el('i', 'pdot');
+    d.style.setProperty('--pc', pcOf(r.i));
+    who.append(d, r.name);
+    r.parts.forEach((v, k) => {
+      const s = el('span', '', k === 4 ? (v ? `−${v}` : '0') : fmt(v));
+      if (COLS[k].c) s.style.setProperty('--c', COLS[k].c);
+      s.setAttribute('aria-label', `${COLS[k].label} ${v}`);
+      subs.append(s);
+    });
+    const rk = el('span', 'rank' + (rank(r) === 1 ? ' first' : ''), rank(r));
+    li.append(rk, who, el('span', 'tot', fmt(r.total)), subs);
+    return li;
+  }));
+  $('scoresSheet').showModal();
+};
+$('scoresDone').onclick = () => $('scoresSheet').close();
+// Rules for one version: the shared roll, its zones, its chains, the end. Static text from the prototype.
+function showRules(v) {
+  const m = META[v], sec = (h, items) => { const ul = el('ul'); ul.innerHTML = items.map(x => `<li>${x}</li>`).join(''); return [el('h3', '', h), ul]; };
+  $('rulesTitle').textContent = `How to play ${verName(v)}`;
+  $('rulesBody').replaceChildren(
+    ...sec('Each roll', ['The roller rolls three dice. Everyone uses the same dice on their own sheet.', 'A number is one die, or two dice added together (2 to 12).',
+      'The roller writes up to two numbers, from different dice. Everyone else writes one.', 'Anyone may pass, but a roller who writes nothing takes a cross: minus 3.',
+      'Online, everyone marks at the same time on their own phone, then taps Done. Tap a player at the top to see their sheet.']),
+    ...sec('The zones', [m.zones[0], m.zones[1], '<b>Yellow:</b> each row is one number three times. The first number in a row sets it.', m.zones[2]]),
+    ...sec('Chains', ['A colored dot gives a free mark in that color’s zone, straight away. Free marks can set off more.', ...m.chains]),
+    ...sec('Start, end and scoring', ['Who goes first: everyone rolls a die. Highest goes first; only a tie rolls again. Then turns go round in seat order.',
+      'About 16 rolls; everyone rolls the same number of times. Highest total wins; a tie is shared.', m.score,
+      'If a phone goes quiet for a minute online, anyone can skip that player for the roll.']));
+  $('rules').showModal();
+}
+$('rulesBtn').onclick = () => showRules(S.g?.version || S.version);
+$('howBtn').onclick = () => showRules(S.version);
+$('rulesDone').onclick = () => $('rules').close();
+$('settingsBtn').onclick = () => { showTheme(NL.theme.get()); $('settings').showModal(); };
+$('settingsDone').onclick = () => $('settings').close();
+
+// ---- Start: a room link joins (or fills in the code); a reload while in a room reopens it.
+const linkCode = new URLSearchParams(location.search).get('room');
+if (linkCode !== null) history.replaceState(null, '', location.pathname + (as ? `?as=${as}` : ''));
+const joinLink = () => {
+  S.play = 'online';
+  $('joinCode').value = linkCode.toUpperCase();
+  if (S.myName.trim()) enterRoom('join');
+  else { O.error = 'Enter your name, then tap Join.'; queueMicrotask(() => $('meName').focus()); }
+};
+if (linkCode && /^[A-Za-z]{6}$/.test(linkCode)) {
+  if (S.g) saveGame().then(() => { toSetup(); joinLink(); render(); }, () => {});
+  else joinLink();
+} else if (!S.g && S.play === 'online') {
+  let again = null;
+  try { again = sessionStorage.getItem(IN_ROOM); } catch {}
+  const mem = roomMemory();
+  if (mem && again === mem.id) net.open(mem.id);
+}
+render();
+if (!S.g) refreshSaves();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: '/chain/' }).catch(() => {});
+</script>
+</body>
+</html>
