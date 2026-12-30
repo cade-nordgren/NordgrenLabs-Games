@@ -477,9 +477,10 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
   #gamePage #lanes { grid-area: lanes; }
   /* Sets: the strip goes under the lanes, its pips two by two to fit narrow tiles. */
   #gamePage:has(#sets:not([hidden])) { grid-template-areas: "head panel" "lanes panel" "sets panel"; grid-template-rows: auto auto 1fr; }
-  #gamePage.digital:has(#sets:not([hidden])) { grid-template-areas: "head tray" "lanes tray" "lanes panel" "sets panel"; grid-template-rows: auto auto 1fr auto; }
+  #gamePage.digital:has(#sets:not([hidden])) { grid-template-areas: "head tray" "lanes tray" "lanes panel" "sets panel"; grid-template-rows: auto auto auto 1fr; }
   #gamePage #sets { grid-area: sets; align-self: start; margin-top: 6px; }
   .set .pips { display: grid; grid-template-columns: repeat(2, 5px); }
+  .lanes:has(.lane:nth-child(5)) .cell { height: clamp(30px, min(calc((100dvh - 115px) / var(--rows) - 12px), 7.5vw), 50px); } /* five lanes: room for a tag */
   #gamePage:has(#sets:not([hidden])) .lanes .cell { height: clamp(30px, min(calc((100dvh - 155px) / var(--rows) - 12px), 7.5vw), 50px); }
   #gamePage #tray { grid-area: tray; margin: 0; }
   #gamePage .panel { grid-area: panel; margin: 0; padding: 10px 12px; }
