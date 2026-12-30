@@ -61,7 +61,8 @@ The boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
 | id | name | what differs from Classic |
 |---|---|---|
 | `classic` | Classic | nothing: red and yellow 2 to 12, green and blue 12 to 2 |
-| `scrambled` | Scrambled | numbers in a fixed mixed order per lane; each still ends on its lock, a 2 or a 12. Red 4 8 2 6 10 7 3 11 5 9 12; yellow 10 6 12 8 3 7 11 4 9 5 2; green 6 11 3 9 7 2 10 5 8 4 12; blue 8 3 11 5 7 12 4 9 6 10 2 |
+| `scrambled` | Scrambled | numbers in a fixed mixed order per lane, from the overnight sweep; the last cell is always the lock, whatever its number. Red 12 10 3 9 7 6 2 5 8 4 11 (locks on 11); yellow 4 7 12 6 10 5 9 3 8 11 2; green 4 6 7 12 8 3 9 5 10 11 2; blue 9 3 5 4 10 7 2 6 8 11 12 |
+| `switchback` | Switchback | mixed orders that jump between low and high, rare numbers first, 6 7 8 near the end. Red 2 11 3 4 10 9 5 6 8 7 12; yellow 2 9 3 4 10 11 5 6 8 7 12; green 11 12 5 10 4 9 8 3 6 7 2; blue 12 11 3 10 4 9 5 8 6 7 2 |
 | `bonus` | Bonus squares | stars on cells 2 and 3 (the 3rd and 4th) of every lane; `marksBeforeLast: 6`; `bonus` as the defaults above |
 | `fifth` | Fifth lane | a fifth lane `purple`, nums 2 3 6 7 9 11 12, `die: false, lock: false, anyOrder: true` |
 | `risky` | Risky lane | blue `risky: { min: 6, mult: 1, fail: 0 }`: its usual points with 6 or more crosses, nothing with fewer |
@@ -77,7 +78,7 @@ Other exports: `MAX_PLAYERS` 5 (one device), `MAX_ONLINE` 8, `MAX_LANES` 6, `POI
 Plain JSON, the Crossix state plus `board`, and two fields per sheet:
 
 ```
-{ v: 1, board: 'classic' | 'scrambled' | 'bonus' | 'fifth' | 'risky' | 'sprint', mode: 'physical' | 'digital', seed, rng,
+{ v: 1, board: 'classic' | 'scrambled' | 'switchback' | 'bonus' | 'fifth' | 'risky' | 'sprint', mode: 'physical' | 'digital', seed, rng,
   first, rolls?,                                  // who goes first, as Crossix (rolls missing: no roll was made)
   status: 'playing' | 'over',
   players: [{ name, marks: [[i...] per lane], locks: [bool per lane], penalties,

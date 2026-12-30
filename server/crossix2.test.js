@@ -226,7 +226,7 @@ async function playToEnd(id, n, seedNo) {
 
 test('seeded random games to the end on Classic and on every special board; a rematch keeps the board', async () => {
   let bonusSeen = false;
-  for (const [board, n, s] of [['classic', 3, 11], ['bonus', 3, 5], ['bonus', 4, 8], ['fifth', 2, 13], ['risky', 3, 17], ['scrambled', 2, 19], ['sprint', 3, 23]]) {
+  for (const [board, n, s] of [['classic', 3, 11], ['bonus', 3, 5], ['bonus', 4, 8], ['fifth', 2, 13], ['risky', 3, 17], ['scrambled', 2, 19], ['switchback', 3, 29], ['sprint', 3, 23]]) {
     const { id } = await started(n, { board });
     await db.prepare("UPDATE rooms SET state = json_set(state, '$.game.seed', ?, '$.game.rng', ?) WHERE id = ?").bind(s, s, id).run();
     const out = await playToEnd(id, n, s);

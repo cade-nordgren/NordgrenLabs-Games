@@ -44,12 +44,19 @@ const board = (id, name, blurb, lanes, x = {}) => deepFreeze(checkBoard({ id, na
 // from the overnight simulations (game length and blowouts near Classic's).
 export const BOARDS = [
   board('classic', 'Classic', 'The original sheet.', classic()),
+  // The last cell of a lane is always its lock, whatever number it holds.
   board('scrambled', 'Scrambled', 'Each lane has its own mixed number order.', [
-    lane('red', 'Red', [4, 8, 2, 6, 10, 7, 3, 11, 5, 9, 12]),
-    lane('yellow', 'Yellow', [10, 6, 12, 8, 3, 7, 11, 4, 9, 5, 2]),
-    lane('green', 'Green', [6, 11, 3, 9, 7, 2, 10, 5, 8, 4, 12]),
-    lane('blue', 'Blue', [8, 3, 11, 5, 7, 12, 4, 9, 6, 10, 2]),
-  ], { rules: ['A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
+    lane('red', 'Red', [12, 10, 3, 9, 7, 6, 2, 5, 8, 4, 11]),
+    lane('yellow', 'Yellow', [4, 7, 12, 6, 10, 5, 9, 3, 8, 11, 2]),
+    lane('green', 'Green', [4, 6, 7, 12, 8, 3, 9, 5, 10, 11, 2]),
+    lane('blue', 'Blue', [9, 3, 5, 4, 10, 7, 2, 6, 8, 11, 12]),
+  ], { rules: ['The last number of each lane is its lock: red 11, yellow 2, green 2 and blue 12.', 'A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
+  board('switchback', 'Switchback', 'Lanes jump between low and high numbers. Rare numbers come first.', [
+    lane('red', 'Red', [2, 11, 3, 4, 10, 9, 5, 6, 8, 7, 12]),
+    lane('yellow', 'Yellow', [2, 9, 3, 4, 10, 11, 5, 6, 8, 7, 12]),
+    lane('green', 'Green', [11, 12, 5, 10, 4, 9, 8, 3, 6, 7, 2]),
+    lane('blue', 'Blue', [12, 11, 3, 10, 4, 9, 5, 8, 6, 7, 2]),
+  ], { rules: ['The common numbers, 6, 7 and 8, sit near the end of every lane, so crossing early costs more skips.'] }),
   // Stars early in every lane, and a sixth cross before a lock, so free crosses do not cut the game short.
   board('bonus', 'Bonus squares', 'Cross a starred cell to earn a free cross elsewhere. Locks need six crosses.',
     classic().map(l => ({ ...l, stars: [2, 3] })), { marksBeforeLast: 6 }),
