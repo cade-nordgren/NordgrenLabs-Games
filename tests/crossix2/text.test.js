@@ -36,7 +36,7 @@ test('every board has rules text from its data, and the numbers in it follow the
   assert.match(sheetRules(boardOf('risky'))[0], /red and yellow run 2 to 12; green and blue run 12 to 2/);
   assert.match(sheetRules(boardOf('risky'))[2], /five crosses/);
   assert.equal(sheetRules(boardOf('sprint'))[0], 'Four lanes: red and yellow have 2-3, 4-5, 6, 7, 8, 9-10 and 11-12; green and blue have 12-11, 10-9, 8, 7, 6, 5-4 and 3-2. A box with two numbers is crossed by either number, once.');
-  assert.match(sheetRules(boardOf('sprint'))[2], /four crosses/, 'the lock rule reads the board\'s number');
+  assert.match(sheetRules(boardOf('sprint'))[2], /five crosses/, 'the lock rule reads the board\'s number');
   assert.equal(sheetRules(boardOf('switchback'))[0], 'Four lanes: red and yellow have 2, 11, 3, 10, 4, 9, 5, 8, 6, 7 and 12; green and blue have 12, 3, 11, 4, 10, 5, 9, 6, 8, 7 and 2.');
   assert.match(sheetRules(boardOf('fifth'))[0], /^Five lanes: red, yellow and purple run 2 to 12; green and blue run 12 to 2\.$/);
   // Scrambled: shuffled for every game before there is one; the game's own numbers once there is.

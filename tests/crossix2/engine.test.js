@@ -441,7 +441,7 @@ test('every board is well formed, and the tuned numbers are exact', () => {
   assert.deepEqual(boardOf('risky').lanes.map(l => l.risky), [null, null, null, { min: 6, mult: 1, fail: 0 }]);
   const up = [[2, 3], [4, 5], 6, 7, 8, [9, 10], [11, 12]], down = [[12, 11], [10, 9], 8, 7, 6, [5, 4], [3, 2]];
   assert.deepEqual(boardOf('sprint').lanes.map(l => l.nums), [up, up, down, down]);
-  assert.equal(boardOf('sprint').marksBeforeLast, 4);
+  assert.equal(boardOf('sprint').marksBeforeLast, 5);
   assert.equal(boardOf('nope'), null);
   assert.throws(() => newGame({ board: 'nope', mode: 'digital', names: ['A'], seed: 1 }));
 });

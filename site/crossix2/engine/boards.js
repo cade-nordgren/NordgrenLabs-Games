@@ -68,10 +68,10 @@ export const BOARDS = [
   board('risky', 'Risky lane', 'Blue scores only if you reach six crosses.',
     classic().map(l => l.id === 'blue' ? { ...l, risky: { min: 6, mult: 1, fail: 0 } } : l)),
   board('sets', 'Sets', 'Cross a number in all four colours for 8 points.', classic(), { sets: { points: 8 } }),
-  // Seven boxes a lane, some shared by two numbers; the last box is the lock. marksBeforeLast awaits the lock study.
+  // Seven boxes a lane, some shared by two numbers; the last box is the lock. The usual five crosses before a lock and two locks
+  // to end: of the lock rules simulated, the only one that keeps game length within a quarter of the original's.
   board('sprint', 'Sprint', 'Seven boxes a lane. A box with two numbers takes either one.',
-    classic().map(l => ({ ...l, nums: l.id === 'red' || l.id === 'yellow' ? SPRINT_UP : SPRINT_DOWN })),
-    { marksBeforeLast: 4 }),
+    classic().map(l => ({ ...l, nums: l.id === 'red' || l.id === 'yellow' ? SPRINT_UP : SPRINT_DOWN }))),
 ];
 
 export const boardOf = id => BOARDS.find(b => b.id === id) ?? null;

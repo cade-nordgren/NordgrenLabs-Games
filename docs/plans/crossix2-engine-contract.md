@@ -72,7 +72,7 @@ green and blue 12 to 2:
 | `fifth` | Fifth lane | a fifth lane `purple`, nums 2 to 12, `die: false, lock: false, anyOrder: true` |
 | `risky` | Risky lane | blue `risky: { min: 6, mult: 1, fail: 0 }`: its usual points with 6 or more crosses, nothing with fewer |
 | `sets` | Sets | Crossix's lanes and `sets: { points: 8 }`: a number crossed in all four colours scores 8 at the end (a lock counts once crossed, so 2 and 12 can be sets, though rarely) |
-| `sprint` | Sprint | seven boxes a lane, some shared: red and yellow `[[2, 3], [4, 5], 6, 7, 8, [9, 10], [11, 12]]`, green and blue `[[12, 11], [10, 9], 8, 7, 6, [5, 4], [3, 2]]`; the last box is the lock; `marksBeforeLast: 4` for now (the lock numbers await a simulation). The page prints a shared box as "2-3" |
+| `sprint` | Sprint | seven boxes a lane, some shared: red and yellow `[[2, 3], [4, 5], 6, 7, 8, [9, 10], [11, 12]]`, green and blue `[[12, 11], [10, 9], 8, 7, 6, [5, 4], [3, 2]]`; the last box is the lock; the default lock rule (five crosses before a lock, two locks end the game), chosen by simulation. The page prints a shared box as "2-3" |
 
 ### Shuffled boards
 
