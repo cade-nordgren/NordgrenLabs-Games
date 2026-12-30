@@ -133,7 +133,7 @@ export function openSettings(view) {
   cancel.onclick = () => { pending = null; msg.textContent = ''; drawPreview(); drawImg(); };
   remove.onclick = () => { setBackImage(null); set('backImage', 'off'); msg.textContent = ''; drawPreview(); drawBacks(); drawImg(); };
   drawImg();
-  kids.push(...section('Card back', preview, presets, el('p', '', 'Colour'), colours, el('p', '', 'Pattern'), patterns, choose, file, apply, cancel, remove, msg,
+  kids.push(...section('Card back', preview, presets, el('p', '', 'Color'), colours, el('p', '', 'Pattern'), patterns, choose, file, apply, cancel, remove, msg,
     note('PNG, JPEG or WebP. It is shrunk to a small picture and kept only on this device; everyone sees their own backs.')));
 
   kids.push(...section('Card size', segFor('size', [{ value: 's', label: 'Smaller' }, { value: 'm', label: 'Standard' }, { value: 'l', label: 'Larger' }])));

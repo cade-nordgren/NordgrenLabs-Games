@@ -915,7 +915,7 @@ function openPicker(l) {
 function paintPicker() {
   const g = S.g;
   bigCells.forEach((b, i) => paintCell(b, pickLane, i));
-  $('pickerNote').textContent = `${g.players[S.sel].name}. ${g.closed[pickLane] ? 'This colour is closed.' : 'Tap a number to cross it off.'}`;
+  $('pickerNote').textContent = `${g.players[S.sel].name}. ${g.closed[pickLane] ? 'This color is closed.' : 'Tap a number to cross it off.'}`;
 }
 $('pickerDone').onclick = () => $('picker').close();
 
@@ -946,7 +946,7 @@ function renderResults() {
   const fourth = g.players.filter(p => p.penalties >= MAX_PENALTIES).map(p => p.name);
   $('resultsWhy').textContent = endReason(g) === 'penalties'
     ? `${g.players.length === 1 ? 'A' : `${listOf(fourth)} took a`} fourth penalty.`
-    : `Two colours are locked: ${listOf(LANES.filter((_, l) => g.closed[l]).map(l => l.name.toLowerCase()))}.`;
+    : `Two colors are locked: ${listOf(LANES.filter((_, l) => g.closed[l]).map(l => l.name.toLowerCase()))}.`;
   // Online: Play again is a rematch vote (it starts when everyone has tapped it), Change players leaves the room.
   const r = inRoom() && O.view.room, voted = r ? r.rematch : [], mine = r && voted.includes(O.view.you);
   $('again').textContent = !r ? 'Play again' : mine ? 'Waiting for the others' : 'Rematch';

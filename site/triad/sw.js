@@ -1,6 +1,6 @@
 // Triad: precache the game, serve from the cache at once and refresh the copy in the background.
 // Bump VERSION whenever FILES changes; old caches are deleted on activate.
-const VERSION = 'triad-v1';
+const VERSION = 'triad-v2';
 const FILES = [
   './', 'manifest.webmanifest',
   'engine.js', '../bomb/ui/net.js', '../crossix/ui/dice.js',

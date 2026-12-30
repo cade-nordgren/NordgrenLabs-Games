@@ -2,7 +2,7 @@
   "id": "/triad/",
   "name": "Triad",
   "short_name": "Triad",
-  "description": "Roll the coloured dice and fill your rows, for 2 to 5 players on one phone or online.",
+  "description": "Roll the colored dice and fill your rows, for 2 to 5 players on one phone or online.",
   "start_url": "/triad/",
   "scope": "/triad/",
   "display": "standalone",

@@ -353,7 +353,7 @@ const pcards = prefs.players.map((_, i) => {
   r2.append(ml, marker, el('span', 'note'));
   r2.lastChild.style.margin = '0';
   sws.setAttribute('role', 'radiogroup');
-  sws.setAttribute('aria-label', `Player ${i + 1} colour`);
+  sws.setAttribute('aria-label', `Player ${i + 1} color`);
   const btns = COLORS.map(c => {
     const b = tint(el('button', 'sw'), c.id);
     b.setAttribute('role', 'radio');
@@ -391,7 +391,7 @@ function paintPlayers() {
       b.setAttribute('aria-checked', on);
       b.tabIndex = on ? 0 : -1;
       b.classList.toggle('near', near);
-      b.setAttribute('aria-label', color(b.dataset.c).name + (near ? `, too close to ${nameOf(other, 1 - i)}'s colour` : ''));
+      b.setAttribute('aria-label', color(b.dataset.c).name + (near ? `, too close to ${nameOf(other, 1 - i)}'s color` : ''));
     });
   });
   const problem = setupProblem();
@@ -409,8 +409,8 @@ function paintPlayers() {
 function setupProblem() {
   const ps = prefs.players, fin = finalPlayers();
   if (clash(ps[0].color, ps[1].color)) return ps[0].color === ps[1].color
-    ? 'Both players have the same colour. Pick another one for one of them.'
-    : `${color(ps[0].color).name} and ${color(ps[1].color).name} look too alike. Pick another colour for one of them.`;
+    ? 'Both players have the same color. Pick another one for one of them.'
+    : `${color(ps[0].color).name} and ${color(ps[1].color).name} look too alike. Pick another color for one of them.`;
   if (fin[0].marker === fin[1].marker) return `Both players have the box letter ${fin[0].marker}. Give one of them another letter.`;
   return '';
 }
@@ -895,7 +895,7 @@ function renderTopics() {
   const topics = [
     ['Drawing lines', 'On your turn, tap between two dots that sit next to each other to draw one line. Lines run along the grid, never diagonally on square boards.',
       demoBoard(one, (geo, v) => { [0, 5, 7].forEach((e, k) => { v.edges[e] = k % 2; }); })],
-    ['Claiming boxes', `Draw the last side of a box and it is yours: it fills with your colour and your letter, like ${P[0].marker} here.`,
+    ['Claiming boxes', `Draw the last side of a box and it is yours: it fills with your color and your letter, like ${P[0].marker} here.`,
       demoBoard(one, (geo, v) => { sideOf(geo, 0).forEach((e, k) => { v.edges[e] = k === 3 ? 0 : k % 2; }); v.faces[0] = 0; })],
     ['Extra turns', 'Claim a box and you play again. A line that closes nothing passes the turn to the other player.',
       demoBoard(one, (geo, v) => { sideOf(geo, 0).forEach(e => { v.edges[e] = 0; }); v.faces[0] = 0; sideOf(geo, 1).slice(0, 2).forEach(e => { v.edges[e] = 1; }); })],
