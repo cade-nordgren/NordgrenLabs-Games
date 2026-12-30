@@ -3,6 +3,10 @@
 Branch `crossix2`, worktree `C:/Projects/NordgrenLabs-Games-crossix2`, game folder `site/crossix2/`. Built overnight
 2026-12-29 to 2026-12-30 while the owner slept. Nothing is merged, pushed or deployed.
 
+Playable prototype (private): https://claude.ai/artifact/E7tnMp6EcjAuYXAZk9ak33 (source
+`C:\Users\cades\Projects\artifacts\crossix-boards\`). Design sheet (private):
+https://claude.ai/artifact/C2ZVTVqtGxKwgAHRuDnjji (source `C:\Users\cades\Projects\artifacts\crossix2\design-sheet\`).
+
 ## The owner's words
 
 **2026-12-29, relayed from the Project recommendations session:**
