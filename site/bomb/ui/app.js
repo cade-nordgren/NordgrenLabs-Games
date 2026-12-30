@@ -227,7 +227,7 @@ function renderLocalSetup() {
   const n = S.roster.length;
   $('roster').replaceChildren(...S.roster.map((p, i) => {
     const li = el('li'), pick = el('button', 'pick'), input = el('input'), rm = el('button', 'circle remove');
-    styleButton(pick, p, `${p.name || `Player ${i + 1}`}'s colour`);
+    styleButton(pick, p, `${p.name || `Player ${i + 1}`}'s color`);
     pick.dataset.k = `style${i}`;
     pick.onclick = () => openStyles(p.style, S.roster.filter((_, j) => j !== i), id => { p.style = id; render(); }, p.name || `Player ${i + 1}`);
     input.value = p.name; input.maxLength = MAX_NAME;
@@ -287,7 +287,7 @@ function renderOnlineSetup() {
   $('onlineNote').classList.toggle('err', !!O.error);
   $('rejoinBox').hidden = !mem;
   if (mem) $('rejoinNote').textContent = `You were in room ${mem.code}. Your seat is kept while the game lasts.`;
-  styleButton($('mePick'), S.me, 'Your colour');
+  styleButton($('mePick'), S.me, 'Your color');
   if (document.activeElement !== $('meName')) $('meName').value = S.me.name;
   const d = S.oDecks || 1;
   $('oDecksOut').textContent = d;
@@ -312,7 +312,7 @@ $('forget').onclick = () => { forgetRoom(); render(); };
 let onStyle = null;
 function openStyles(current, others, pick, who) {
   onStyle = pick;
-  $('styleNote').textContent = `${who}. Standard decks show this colour on that player's face-down cards.`;
+  $('styleNote').textContent = `${who}. Standard decks show this color on that player's face-down cards.`;
   $('styleGrid').replaceChildren(...STYLES.map(s => {
     const by = others.find(o => o.style === s.id);
     const b = el('button', 'opt'), c = back(s.id);
@@ -340,7 +340,7 @@ function renderLobby() {
     if (i === v.you) {
       name.append(el('span', '', ' (you)'));
       pick = el('button', 'pick');
-      styleButton(pick, s, 'Your colour');
+      styleButton(pick, s, 'Your color');
       pick.dataset.k = 'myStyle';
       pick.onclick = () => openStyles(s.style, r.seats.filter((_, j) => j !== i), id => onlineSend({ type: 'SET_PLAYER', name: s.name, style: id }), 'You');
     } else {
@@ -689,7 +689,7 @@ function drawDeckGrid() {
     const b = el('button', 'opt');
     b.type = 'button';
     b.setAttribute('aria-pressed', d.id === artCur);
-    b.append(deckPreview(d.id, artShow), el('b', '', d.name), el('small', '', d.id ? 'picture deck' : 'colour backs'));
+    b.append(deckPreview(d.id, artShow), el('b', '', d.name), el('small', '', d.id ? 'picture deck' : 'color backs'));
     if (d.id === artCur) { const t = el('span', 'tick'); t.append(tpl('tickIcon')); b.append(t); }
     b.onclick = () => { $('deckSheet').close(); onArt?.(d.id); };
     return b;

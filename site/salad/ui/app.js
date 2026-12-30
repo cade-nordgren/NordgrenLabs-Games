@@ -100,7 +100,7 @@ export function openForm(kind, code = '') {
   screen = kind;
   homeNote('');
   $('formTitle').textContent = kind === 'create' ? 'Create a game' : 'Join a game';
-  $('formLede').textContent = kind === 'create' ? 'You host: choose the table, then share the code.' : 'Enter the code from the host, your name and a colour.';
+  $('formLede').textContent = kind === 'create' ? 'You host: choose the table, then share the code.' : 'Enter the code from the host, your name and a color.';
   $('formGo').textContent = kind === 'create' ? 'Create game' : 'Join game';
   $('codeGroup').hidden = kind !== 'join';
   $('setupGroup').hidden = kind !== 'create';
@@ -279,7 +279,7 @@ function renderLobby(v) {
     row.append(avatar(s, 'av l'), nm);
     if (i === you.seat) {
       const edit = el('button', 'btn sm', 'Edit');
-      edit.setAttribute('aria-label', 'Change your name or colour');
+      edit.setAttribute('aria-label', 'Change your name or color');
       edit.onclick = () => openPlayer(v);
       row.append(edit);
     }

@@ -2,7 +2,7 @@
   "id": "/crossix/",
   "name": "Crossix",
   "short_name": "Crossix",
-  "description": "Cross off numbers in four coloured lanes, with your own dice or dice on screen.",
+  "description": "Cross off numbers in four colored lanes, with your own dice or dice on screen.",
   "start_url": "/crossix/",
   "scope": "/crossix/",
   "display": "standalone",
