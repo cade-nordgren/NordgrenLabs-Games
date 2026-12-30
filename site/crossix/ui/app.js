@@ -941,12 +941,14 @@ function winnersLine(g) {
   const rows = standings(g.players), top = rows.filter(r => r.rank === 1).map(r => g.players[r.i].name);
   return g.players.length === 1 ? `${rows[0].total} points` : top.length > 1 ? `Tie between ${listOf(top)}` : `${top[0]} wins`;
 }
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four'];
 function renderResults() {
   const g = S.g;
   const fourth = g.players.filter(p => p.penalties >= MAX_PENALTIES).map(p => p.name);
+  const shut = LANES.filter((_, l) => g.closed[l]).map(l => l.name.toLowerCase());
   $('resultsWhy').textContent = endReason(g) === 'penalties'
     ? `${g.players.length === 1 ? 'A' : `${listOf(fourth)} took a`} fourth penalty.`
-    : `Two colors are locked: ${listOf(LANES.filter((_, l) => g.closed[l]).map(l => l.name.toLowerCase()))}.`;
+    : `${COUNT[shut.length] ?? shut.length} colors are locked: ${listOf(shut)}.`; // the real count: three can close on the last roll
   // Online: Play again is a rematch vote (it starts when everyone has tapped it), Change players leaves the room.
   const r = inRoom() && O.view.room, voted = r ? r.rematch : [], mine = r && voted.includes(O.view.you);
   $('again').textContent = !r ? 'Play again' : mine ? 'Waiting for the others' : 'Rematch';

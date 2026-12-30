@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crossix II · NordgrenLabs Games</title>
+<meta name="description" content="Crossix with a choice of boards: cross off numbers in colored lanes, with your own dice or dice on screen.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crossix II">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f3ec">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- use-credentials: the Worker gates every file but the root manifest behind the session cookie. -->
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<script>try{var p=localStorage.getItem('nl-games-theme');document.documentElement.dataset.theme=p==='light'||p==='dark'?p:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){}</script>
+<link rel="stylesheet" href="../style.css">
+<style>
+/* Lane colours: vivid, the same hue in both themes; numbers sit on their own cells, so contrast comes from the cell. */
+:root {
+  --canvas: #f6f3ec;
+  --red: #e2353b; --yellow: #f1b300; --green: #2c9d4b; --blue: #1f73da; --purple: #8a4fd0; --orange: #e8711c; --teal: #12968c;
+  --free: #a86f00;
+  --cell: #fff; --cell-ink: #1d1d1f; --cross: #1d1d1f;
+  --gone: #8e8e93;
+  --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z'/%3E%3C/svg%3E");
+}
+:root[data-theme="dark"] {
+  --canvas: #000;
+  --red: #d8333a; --yellow: #e0a600; --green: #2a9147; --blue: #1d6acb; --purple: #8048c6; --orange: #d3661a; --teal: #10877e;
+  --free: #f0c000;
+  --cell: #2c2c2e; --cell-ink: #f5f5f7; --cross: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { --canvas: #000; --cell: #2c2c2e; --cell-ink: #f5f5f7; --cross: #fff; --free: #f0c000; }
+}
+body::before {
+  background:
+    radial-gradient(60vmax 50vmax at 0% 0%, rgba(226, 53, 59, .14), transparent 60%),
+    radial-gradient(50vmax 45vmax at 100% 20%, rgba(241, 179, 0, .14), transparent 60%),
+    radial-gradient(60vmax 50vmax at 70% 100%, rgba(31, 115, 218, .14), transparent 60%);
+}
+
+/* The menu floats top right, a little below the system bar; content starts at its top edge (as in Bank). */
+.menu { top: calc(max(10px, env(safe-area-inset-top)) + 14px); }
+.app { padding-top: calc(max(10px, env(safe-area-inset-top)) + 14px); }
+/* Undo: a second circle right under the menu button during a game, one tap away. Opened, the menu's items start below it. */
+.menu .undo { position: absolute; top: 58px; right: 0; z-index: 1; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
+.menu .undo:disabled { opacity: 1; }
+.menu .undo:disabled svg { opacity: .35; }
+.menu.open:has(.undo:not([hidden])) .item { transform: translateY(calc((var(--i) + 1) * 58px)); }
+/* The open menu sits over busy coloured lanes: dim the page behind it, and in light mode give the items solid fills and a firm edge. */
+.menu::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgba(0, 0, 0, .22); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.menu.open::before { opacity: 1; }
+:root[data-theme="light"] .menu.open .item, :root[data-theme="light"] .menu.open .item span, :root[data-theme="light"] .menu.open .menu-trigger, :root[data-theme="light"] .menu.open .undo { background: var(--solid); box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), 0 4px 14px rgba(0, 0, 0, .14); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---- Logo */
+/* Left aligned so the title stays clear of the menu circle. */
+.logo { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-right: 58px; margin: 0 0 6px; }
+.logo svg { width: 58px; height: 50px; flex: none; }
+.logo h1 { margin: 0; font: 800 36px/1 var(--num); letter-spacing: -.03em; }
+.lede { margin: 0 0 18px; }
+
+/* ---- Setup */
+.group { padding: 16px; margin-bottom: 14px; }
+.note { margin: 10px 0 0; font-size: 14px; color: var(--ink2); }
+#roster, #saves { list-style: none; margin: 8px 0 0; padding: 0; }
+#roster li, #add, #saves li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; }
+#roster input, #add input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-size: 17px; }
+#roster input:focus-visible, #add input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+#roster .seat { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font: 700 13px var(--num); color: var(--ink2); flex: none; }
+.circle { width: 44px; height: 44px; padding: 7px; background-clip: content-box; border-radius: 50%; font-size: 20px; line-height: 1; flex: none; display: grid; place-items: center; }
+.circle.remove { background-color: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.circle.add { background-color: var(--accent); color: #fff; }
+#savedGroup[open] summary { margin-bottom: 4px; }
+#savedGroup .count { display: inline-block; width: 2.2em; height: .9em; vertical-align: -1px; margin-left: 6px; }
+#saves li.loading { min-height: 59px; }
+.resume { flex: 1; min-width: 0; min-height: 58px; padding: 9px 0; text-align: left; }
+.resume strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume span { display: block; font-size: 14px; color: var(--ink2); }
+.resume:active:not(:disabled) { transform: none; opacity: .6; }
+#saves .btn.danger { flex: none; }
+details summary { font-weight: 600; cursor: pointer; min-height: 24px; }
+#modeSeg { margin-top: 12px; }
+
+/* ---- Board picker: a card per board in BOARDS (name, one line, a small picture of its lanes); drawn from the data. */
+.boards { display: grid; gap: 8px; margin-top: 10px; }
+.bd { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 58px; padding: 9px 10px; border-radius: 16px; background: var(--fill); text-align: left; color: var(--ink); }
+.bd[aria-pressed="true"] { background: var(--solid); box-shadow: 0 0 0 3px var(--accent); }
+div.bd { background: var(--solid); }
+.bd strong { display: block; font-size: 16px; font-weight: 700; }
+.bd span { display: block; font-size: 14px; line-height: 1.3; color: var(--ink2); }
+.mini { display: grid; gap: 3px; }
+.mini i { display: grid; gap: 1px; height: 8px; padding: 1px; border-radius: 3px; background: var(--lane); }
+.mini i.short { justify-self: end; width: calc(100% * (var(--n) + .8) / (var(--m) + .8)); }
+.mini i.risky { background: repeating-linear-gradient(-45deg, var(--lane) 0 4px, color-mix(in srgb, var(--lane) 55%, #000) 4px 8px); }
+.mini b { border-radius: 1px; background: rgb(255 255 255 / .86); }
+.mini b.s { background: var(--free); }
+.mini b.k { background: rgb(255 255 255 / .55); }
+.mini i.sets { height: 6px; padding: 0 6px; gap: 3px; background: none; }
+.mini i.sets b { border-radius: 50%; aspect-ratio: 1; height: 100%; justify-self: center; }
+#startHint { text-align: center; }
+
+/* ---- Who goes first: Dots and Boxes' roll, a card per player (two across); out of a tie-break they dim. */
+#rollSeg { margin-bottom: 14px; }
+.rcards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rcard { padding: 14px 10px; display: grid; justify-items: center; align-content: start; gap: 10px; text-align: center; border-radius: 22px; transition: box-shadow .3s, opacity .3s; }
+.rcard .who { max-width: 100%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcard .slot { --h: 22px; }
+.rcard.win { box-shadow: 0 0 0 3px var(--accent), var(--shadow); }
+.rcard.out { opacity: .45; }
+.rcard .btn { width: 100%; }
+.pad { display: grid; grid-template-columns: repeat(3, 40px); gap: 6px; }
+.pad button { height: 44px; border-radius: 12px; background: var(--fill); font: 700 18px var(--num); }
+.pad button[aria-pressed="true"] { background: var(--ink); color: var(--canvas); }
+.pad button[aria-pressed="true"]:disabled { opacity: 1; }
+#rollMsg { margin: 16px 0 12px; text-align: center; font-weight: 600; min-height: 1.4em; }
+
+/* ---- Online: Bomb's lobby (room code, seats filling in, the host's Start); a seat is a name. */
+.row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; margin-top: 8px; }
+.row input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-size: 17px; }
+.row input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+#joinRow input, #boardCode { text-transform: uppercase; letter-spacing: .12em; font: 700 19px var(--num); }
+#joinRow input::placeholder, #boardCode::placeholder { letter-spacing: 0; font: 400 17px var(--text); text-transform: none; }
+.btn.ink { background: var(--ink); color: var(--canvas); }
+.err { color: var(--danger); }
+.center { text-align: center; }
+.cap { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.code { font: 800 44px/1.1 var(--num); letter-spacing: .14em; margin: 4px 0 2px; padding-left: .14em; text-align: center; }
+.pair { display: flex; gap: 8px; }
+.pair .btn { flex: 1; }
+#lobbyPage .head { min-height: 48px; justify-content: center; }
+#lobbyPage h1 { margin: 0; font: 800 30px/1.1 var(--num); letter-spacing: -.03em; }
+#lobbySeats { list-style: none; margin: 8px 0 0; padding: 0; }
+#lobbySeats li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; }
+#lobbySeats .seat { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font: 700 13px var(--num); color: var(--ink2); flex: none; }
+#lobbySeats .seat.open { background: none; border: 2px dashed var(--hair); }
+#lobbySeats strong { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lobbySeats strong span { font-weight: 400; color: var(--ink2); }
+.group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.group-head h2 { margin: 0; }
+.group-head .note { margin: 0; }
+.pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.off { opacity: .55; }
+#lobbyPage > .btn, #lobbyPage > .wait { margin-top: 10px; }
+.wait { min-height: 50px; padding: 8px 16px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; }
+.wait span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink2); animation: dot 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes dot { 50% { opacity: .25; } }
+#lobbyPage > .btn:not(.primary) { width: 100%; }
+#skips { display: flex; flex-wrap: wrap; gap: 6px; }
+#skips .btn { min-height: 40px; font-size: 15px; }
+/* Online connection trouble: a small pill at the top, gone once a poll succeeds again. */
+.conn { position: fixed; z-index: 25; top: calc(max(10px, env(safe-area-inset-top)) + 4px); left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 999px;
+  background: var(--glass-menu); color: var(--danger); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); white-space: nowrap; }
+
+/* ---- Game header: player chips, kept left of the menu and Undo circles (which reach 106px down). With digital dice
+   the tray is the top element and takes that place beside the circles, so the chips sit under it at full width. */
+.head { padding-right: 58px; min-height: 106px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+#gamePage.digital .head { padding-right: 0; min-height: 0; }
+#gamePage.digital .head:has(#chips[hidden]):has(#status[hidden]):has(#skips[hidden]) { display: none; }
+#chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px; margin: -2px; }
+.chip { flex: 1 1 auto; min-width: 0; max-width: 160px; min-height: 44px; padding: 0 10px; border-radius: 999px; background: var(--fill);
+  display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 600; font-size: 15px; }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip b { font: 700 13px var(--num); color: var(--ink2); }
+.chip b:empty { display: none; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); }
+.chip[aria-pressed="true"] b { color: inherit; opacity: .7; }
+/* The roller gets a dot; a player who tapped Done gets a check. */
+.chip.mover::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.chip[aria-pressed="true"].mover::before { background: var(--canvas); }
+.chip.done::after { content: ""; width: 14px; height: 14px; flex: none; background: var(--good);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.chip[aria-pressed="true"].done::after { background: var(--canvas); }
+.chip.off { opacity: .55; } /* online: not seen for a minute */
+/* A free cross waiting: a star after the name. */
+.chip.bonus::after { content: ""; width: 14px; height: 14px; flex: none; background: var(--free); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; }
+/* Six to eight players (online only): chips keep their names and the row scrolls sideways instead of squeezing them. */
+#chips:has(.chip:nth-child(6)) .chip { flex: none; max-width: 128px; }
+#status { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink2); }
+#status strong { color: var(--ink); }
+
+/* ---- Dice tray */
+#tray { padding: 12px; margin: 0 58px 12px 0; border-radius: 22px; }
+.tray-head { display: flex; align-items: center; gap: 10px; }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--ink); }
+.round svg { width: 22px; height: 22px; }
+.sum { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
+.sum span { font-size: 14px; font-weight: 600; color: var(--ink2); }
+#sum { font: 800 34px/1 var(--num); letter-spacing: -.02em; min-width: 1.3em; font-variant-numeric: tabular-nums; }
+#sum.pop { animation: pop .3s ease-out; }
+@keyframes pop { 40% { transform: scale(1.18); } }
+#trayToggle svg { transition: transform .3s ease; }
+#tray.compact #trayToggle svg { transform: rotate(180deg); }
+/* The dice (--n of them, set from the board) fit beside the circles: half a die per share of what is left after gutters, padding and gaps. */
+#dice { --n: 6; --h: clamp(11px, calc((100vw - 32px - 58px - 28px - (var(--n) - 1) * 6px) / (2 * var(--n))), 19px); display: flex; justify-content: space-between; gap: 6px; padding: 12px 2px 10px; }
+#tray.compact #dice { --h: 12px; padding: 8px 2px 4px; }
+.slot { width: calc(var(--h) * 2); height: calc(var(--h) * 2); position: relative; flex: none; }
+.slot.gone { border-radius: 24%; border: 2px dashed color-mix(in srgb, var(--lane) 55%, transparent); }
+.slot.gone .die { display: none; }
+.die { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2, .8, .25, 1); }
+/* No edge line and no back faces: the owner saw a thin outline round settled dice. Once a die settles only its front
+   face stays visible, so there is no seam to see; while it spins the faces are solid, with no inset stroke. */
+.face { position: absolute; inset: 0; border-radius: 24%; background: var(--die-bg, var(--die)); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 18%; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face i { width: calc(var(--h) * .42); height: calc(var(--h) * .42); border-radius: 50%; }
+.face i.pip { background: var(--pip-c, var(--pip)); }
+.face:nth-child(1) { transform: translateZ(var(--h)); }
+.face:nth-child(2) { transform: rotateY(180deg) translateZ(var(--h)); }
+.face:nth-child(3) { transform: rotateY(90deg) translateZ(var(--h)); }
+.face:nth-child(4) { transform: rotateY(-90deg) translateZ(var(--h)); }
+.face:nth-child(5) { transform: rotateX(90deg) translateZ(var(--h)); }
+.face:nth-child(6) { transform: rotateX(-90deg) translateZ(var(--h)); }
+.die.settled .face:not(.front) { visibility: hidden; }
+.slot.c .face { --pip-c: #fff; background: var(--lane); }
+.slot.idle { opacity: .4; }
+.tray-actions { display: flex; gap: 8px; margin-top: 6px; }
+.tray-actions .btn { flex: 1; min-height: 50px; }
+#roll { font-size: 19px; }
+#doneBtn.reopen { background: var(--fill); color: var(--ink); }
+/* Bonus phase: the buttons give way to who has a free cross and where it can go. */
+#trayMsg { flex: 1; min-height: 50px; margin: 0; display: flex; align-items: center; font-size: 15px; font-weight: 600; line-height: 1.25; }
+
+/* ---- Scoresheet: one line per lane, its cells and (most lanes) the last number with its lock. The columns come from
+   each lane's own cell count (set inline), so any board draws with no per-board CSS. */
+/* The lanes reach 6px into the side gutters so each cell gets about 27px at 375px wide. */
+.lanes { --rows: 4; display: grid; gap: 7px; margin: 0 -6px; }
+.lane { --lane: var(--red); --g: 2px; --p: 3px; position: relative; display: grid; gap: var(--g); padding: var(--p); border-radius: 13px; background: var(--lane);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / .14); }
+/* A short lane (a lock and fewer numbers than the longest, --n of --m) keeps the others' cell size and sits at the
+   right, so its lock lines up under theirs. */
+.lane.short { justify-self: end; width: calc(2 * var(--p) + (var(--n) + .8) * (100% - 2 * var(--p) - (var(--m) - 1) * var(--g)) / (var(--m) + .8) + (var(--n) - 1) * var(--g)); }
+/* The lanes share what the screen has left under the tray, chips and score card (--chrome, measured with digital
+   dice and chips), so four to six lanes fit one upright screen without scrolling: 50px cells when there is room. */
+.lanes { --chrome: 532px; }
+.lanes .cell { height: clamp(32px, calc((100dvh - var(--chrome)) / var(--rows) - 12px), 50px); }
+/* Cells under about 40px have no room for the lock's n/5 hint under the number (its words stay in the label): short
+   screens, and six lanes on a phone. A shorter screen than that scrolls a little rather than shrink the cells more
+   (except 375x667 and the like, where the tray and score card tighten instead: see the short-screen block below). */
+@media (max-height: 700px) { .lanes .cell.lock small { display: none; } .lanes .cell.lock:has(small) { padding-bottom: 0; } }
+@media (max-height: 820px) { .lanes:has(.lane:nth-child(6)) .cell.lock small { display: none; } .lanes:has(.lane:nth-child(6)) .cell.lock:has(small) { padding-bottom: 0; } }
+/* Five or six lanes: the score card drops its caption (the 1x to 12x headers say what the table is) to give the
+   lanes those pixels. */
+.lanes:has(.lane:nth-child(5)) { gap: 6px; --chrome: 510px; }
+.table:has(.lane:nth-child(5)) .caption { display: none; }
+/* A risky lane is striped; a tag over a lane says what is special about it (risky progress, any order, no die). */
+.lane.risky { background: repeating-linear-gradient(-45deg, var(--lane) 0 7px, color-mix(in srgb, var(--lane) 70%, #000) 7px 14px); }
+.lane:has(> .tag:not([hidden])) { margin-top: 7px; }
+.tag { position: absolute; z-index: 1; top: -8px; left: 8px; max-width: calc(100% - 16px); padding: 1px 8px; border-radius: 999px; background: var(--solid); color: var(--ink);
+  font: 700 11px/1.35 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgb(0 0 0 / .28); pointer-events: none; }
+.lane.closed { filter: grayscale(1); opacity: .62; }
+.lane.pickable { cursor: pointer; }
+.lane.pickable .cell { pointer-events: none; }
+.cell { position: relative; min-width: 0; height: 50px; border-radius: 8px; background: var(--cell); color: var(--cell-ink);
+  font: 800 clamp(15px, 4.4vw, 24px)/1 var(--num); letter-spacing: -.05em; display: grid; place-items: center;
+  box-shadow: 0 1px 0 rgb(0 0 0 / .12); font-variant-numeric: tabular-nums; }
+.cell:active:not(:disabled) { transform: scale(.92); }
+.cell:disabled { opacity: 1; cursor: default; }
+/* A bold X across a crossed cell; the number fades under it. */
+.cell.x .n { opacity: .3; }
+/* A shared box shows both its numbers, 2-3, as large as the cell's width allows (--len: its characters). */
+.cell.two { container-type: inline-size; }
+.cell.two .n { font-size: min(1em, calc(170cqi / var(--len))); white-space: nowrap; }
+.cell.x::after { content: ""; position: absolute; inset: 6px 3px; background: var(--cross);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.cell.x.pop::after { animation: cross .22s ease-out; }
+@keyframes cross { from { transform: scale(.4); opacity: 0; } }
+/* Skipped: dimmed and struck through, never usable again. */
+.cell.skip { background: color-mix(in srgb, var(--cell) 55%, transparent); color: color-mix(in srgb, var(--cell-ink) 45%, transparent); box-shadow: none; }
+.cell.skip::before { content: ""; position: absolute; left: 22%; right: 22%; top: 50%; height: 2px; border-radius: 2px; background: currentColor; transform: rotate(-55deg); }
+/* Digital: while someone chooses, their legal cells keep full strength with a ring; cells a pick rules out (tap to
+   swap) are muted with a dashed ring; everything else steps further back. */
+.choosing .cell:not(.legal):not(.x):not(.skip):not(.pick):not(.swap):not(.target) { opacity: .45; }
+.cell.legal { box-shadow: inset 0 0 0 3px var(--cell-ink), 0 2px 6px rgb(0 0 0 / .25); }
+.choosing .cell.swap { opacity: .72; box-shadow: none; outline: 2px dashed var(--cell-ink); outline-offset: -5px; }
+/* A tentative pick: an X with a ring until the player ends their turn (coloured by its dice, below). */
+.cell.pick { box-shadow: inset 0 0 0 3px var(--accent), 0 2px 6px rgb(0 0 0 / .25); }
+.cell.pick .n { opacity: .3; }
+.cell.pick::after { content: ""; position: absolute; inset: 6px 3px; background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.choosing .cell.pick { opacity: 1; }
+/* White-sum pick: the cell becomes a white die of this theme (--die fill, --pip X). White plus colour: an X in the
+   lane's colour, a shade darker on light cells so yellow stays legible. Marks turn into the normal X on resolve. */
+.cell.pick.pw { background: var(--die); color: var(--pip); box-shadow: 0 2px 6px rgb(0 0 0 / .25); }
+.cell.pick.pw::after { background: var(--pip); }
+.cell.pick.pw small { color: var(--pip); }
+.cell.pick.pc { --xc: color-mix(in srgb, var(--lane) 78%, #000); box-shadow: inset 0 0 0 3px var(--xc), 0 2px 6px rgb(0 0 0 / .25); }
+.cell.pick.pc::after { background: var(--xc); }
+:root[data-theme="dark"] .cell.pick.pc { --xc: var(--lane); }
+/* The last number and its lock share one wider cell: number, a small lock beside it, the n/5 hint under them. */
+.cell.lock { display: flex; align-items: center; justify-content: center; gap: 1px; }
+.cell.lock:has(small) { padding-bottom: 10px; }
+.cell.lock svg { width: 13px; height: 13px; flex: none; }
+.cell.x.lock svg { opacity: .3; }
+/* Keep the X about as big as on the narrow cells. */
+.cell.lock.x::after, .cell.lock.pick::after { left: calc(50% - 15px); right: calc(50% - 15px); }
+.cell.lock small { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font: 700 10px/1 var(--num); letter-spacing: 0; color: var(--ink2); }
+.cell.lock.held { background: color-mix(in srgb, var(--cell) 70%, var(--lane)); }
+/* A starred cell: a small star in its corner, in the lane's colour. */
+.cell .st { position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; background: color-mix(in srgb, var(--lane) 85%, #000); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; }
+:root[data-theme="dark"] .cell .st { background: var(--lane); }
+/* A free cross is drawn in gold, so the sheet shows which crosses the stars gave. */
+.cell.x.free::after { background: var(--free); }
+/* Where a waiting free cross can go: a gold ring that breathes (still with reduced motion). */
+.cell.target { z-index: 1; outline: 3px solid var(--free); outline-offset: 0; box-shadow: inset 0 0 0 2px var(--cell), 0 0 10px 2px color-mix(in srgb, var(--free) 60%, transparent); }
+@media (prefers-reduced-motion: no-preference) { .cell.target { animation: breathe 1.4s ease-in-out infinite; } }
+@keyframes breathe { 50% { box-shadow: inset 0 0 0 2px var(--cell), 0 0 16px 5px color-mix(in srgb, var(--free) 85%, transparent); } }
+
+/* ---- Sets (a sets board): under the lanes, a tile per number with a pip per colour; a set is gold, a dead number
+   fades. The score card's caption gives way to it, and the lanes give it its height (--chrome). */
+.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin-top: 8px; padding: 5px; border-radius: 14px; }
+.set { display: grid; justify-items: center; gap: 2px; padding: 3px 0 4px; border-radius: 7px; background: var(--fill); font: 700 12px/1 var(--num); color: var(--ink); }
+.set .pips { display: flex; gap: 2px; }
+.set i { width: 5px; height: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--c); }
+.set i.on { background: var(--c); }
+.set.done { background: var(--free); color: #1d1d1f; }
+.set.done i { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); background: rgb(0 0 0 / .35); }
+.set.dead { opacity: .35; }
+.table:has(#sets:not([hidden])) .caption { display: none; }
+.table:has(#sets:not([hidden])) .lanes { --chrome: 570px; }
+
+/* ---- Points table, penalties, total */
+.panel { margin-top: 12px; padding: 12px; border-radius: 18px; }
+.caption { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.points { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; text-align: center; font: 600 12px/1 var(--num); font-variant-numeric: tabular-nums; }
+.points span { padding: 5px 0; border-radius: 6px; background: var(--fill); }
+.points span.h { color: var(--ink2); font-size: 11px; background: none; }
+.pen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.pen h3 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+.pen .boxes { display: flex; gap: 6px; }
+.pbox { position: relative; width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--hair); background: var(--cell); }
+/* Digital: the roller's penalty for this turn, tentative until the roll resolves; and the box offered as the way out. */
+.pbox.tent { border-color: var(--accent); }
+.pbox.tent::after { background: var(--accent) !important; }
+.pbox.offer { border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--cell)); }
+.pbox.on::after { content: ""; position: absolute; inset: 7px; background: var(--danger);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.pbox:disabled { opacity: 1; }
+.pen .each { font-size: 13px; color: var(--ink2); white-space: nowrap; }
+.eq { display: flex; align-items: center; gap: 3px; margin-top: 12px; font: 700 15px var(--num); color: var(--ink2); }
+.eq .t { flex: 1 1 0; min-width: 0; height: 44px; border-radius: 10px; display: grid; place-items: center; color: var(--ink); font: 800 18px var(--num); font-variant-numeric: tabular-nums;
+  border: 2px solid var(--c, var(--hair)); background: color-mix(in srgb, var(--c, var(--fill)) 14%, var(--cell)); }
+.eq .total { flex: 1.6 1 0; height: auto; min-height: 52px; padding-block: 4px; border: 0; background: var(--ink); color: var(--canvas); font-size: 24px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.eq .total small { font: 600 10px/1 var(--text); opacity: .75; }
+
+/* ---- Standings (Scores tab and results) */
+.standings { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.standings li { padding: 14px 16px; border-radius: 20px; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.rank { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--ink2); font: 700 15px var(--num); }
+.standings li.first .rank { background: var(--accent); color: #fff; }
+.standings .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.standings .tot { font: 800 28px/1 var(--num); font-variant-numeric: tabular-nums; }
+.subs { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 5px; }
+.subs span { min-width: 38px; padding: 4px 8px; border-radius: 8px; text-align: center; font: 700 14px var(--num); background: color-mix(in srgb, var(--c, var(--ink2)) 16%, transparent); color: var(--ink); }
+.empty { color: var(--ink2); text-align: center; padding: 30px 0; }
+#resultsHead { text-align: center; margin: 0 0 16px; }
+#resultsHead h2 { font: 800 30px/1.15 var(--num); }
+#resultsHead p { margin: 6px 0 0; color: var(--ink2); }
+/* End of game reveal: one score line per player, counted up; the winner glows, the rest step back. */
+.reveal { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; cursor: pointer; }
+/* One line per player: rank, name, then the score line. Boxes shrink with the screen so five players fit at 320. */
+.rrow { --b: clamp(25px, 8.4vw, 40px); display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 18px; transition: opacity .6s ease, filter .6s ease, box-shadow .6s ease; }
+.rrow .rank { width: 26px; height: 26px; font-size: 14px; }
+.rrow .rank.first { background: var(--accent); color: #fff; }
+.rrow .who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rrow .eq { margin: 0; gap: 2px; font-size: 12px; }
+.rrow .t { flex: none; min-width: var(--b); padding: 0 2px; height: 36px; border-width: 1.5px; border-radius: 9px; font: 800 clamp(13px, 3.9vw, 18px)/1 var(--num); font-variant-numeric: tabular-nums;
+  transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s; }
+.rrow .t.total { display: grid; place-items: center; min-width: calc(var(--b) * 1.25); height: 40px; font-size: clamp(15px, 4.6vw, 21px); }
+/* While counting: the column being counted is solid white with a thin edge in its colour; the rest are grey. */
+.rrow .t.mute { background: var(--fill); border-color: transparent; color: var(--ink2); }
+.rrow .t.now { background: #fff; color: #1d1d1f; border-color: var(--c, #8e8e93); box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
+/* Phones: the + and = signs give way to the names; the colours carry the meaning. */
+@media (max-width: 419px) { .rrow .op { display: none; } .rrow { gap: 6px; padding: 8px; } }
+.rrow.dim { opacity: .5; filter: grayscale(.7); }
+.rrow.win { box-shadow: 0 0 0 3px var(--accent), 0 8px 28px color-mix(in srgb, var(--accent) 45%, transparent); animation: glow 1.8s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 3px var(--accent), 0 10px 46px color-mix(in srgb, var(--accent) 80%, transparent); } }
+#skip { display: block; margin: 14px auto 0; }
+/* What the special lanes did: a risky lane met or missed, free crosses taken. */
+.notes { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--ink2); text-align: center; }
+/* A risky lane's box carries its multiplier (x0 when it scores nothing) in its corner. */
+.t[data-mark] { position: relative; }
+.t[data-mark]::after { content: attr(data-mark); position: absolute; top: 1px; right: 3px; font: 700 9px/1 var(--num); color: var(--ink2); }
+.rrow .t[data-mark]::after { top: 0; right: 2px; }
+#after .stack { margin-top: 16px; }
+.stack { display: grid; gap: 10px; margin-top: 16px; }
+
+/* ---- Rules, scores and settings sheets */
+.rules ol, .rules ul { margin: 0 0 4px; padding-left: 20px; color: var(--ink2); font-size: 15px; }
+.rules li + li { margin-top: 6px; }
+/* iPhone-style grabber: sheets drag down to dismiss (ui/app.js). */
+dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; height: 5px; border-radius: 3px; background: var(--ink2); opacity: .35; margin: -12px 0 2px; }
+.appearance { display: flex; align-items: center; gap: 12px; }
+.appearance .segmented { flex: 1; }
+#scoresSheet .standings li { background: var(--fill); box-shadow: none; border: 0; }
+
+/* ---- Big lane picker */
+#picker .big { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 8px; border-radius: 18px; background: var(--lane); }
+#picker .cell { height: 60px; font-size: 26px; }
+#picker .cell.lock { grid-column: span 2; }
+#picker .cell.lock svg { width: 18px; height: 18px; }
+#picker h2 { display: flex; align-items: center; gap: 10px; }
+#picker h2::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--lane); }
+
+/* Short upright screens (375x667): the cells would sit at their 32px floor and the page would scroll, so the tray and
+   the score card give up spacing instead, and the board fits with no scrolling. */
+@media (max-height: 700px) and (orientation: portrait) {
+  #gamePage {
+    #tray { padding: 8px 12px; margin-bottom: 8px; }
+    #dice { padding: 6px 2px 4px; }
+    .tray-actions { margin-top: 2px; }
+    .tray-actions .btn, #trayMsg { min-height: 44px; }
+    .lanes { gap: 4px; --chrome: 454px; }
+    .lanes:has(.lane:nth-child(5)) { --chrome: 430px; }
+    .lane:has(> .tag:not([hidden])) { margin-top: 6px; }
+    .panel { margin-top: 8px; padding: 8px 10px; }
+    .points span { padding: 3px 0; }
+    .pen { margin-top: 6px; }
+    .pbox { width: 36px; height: 36px; }
+    .eq { margin-top: 6px; }
+    .eq .t { height: 36px; }
+    .eq .total { min-height: 40px; font-size: 20px; }
+    .sets { margin-top: 6px; }
+  }
+  /* What that gives back goes to the cells (measured at 375x667, with room left for a status line). */
+  #gamePage:has(#sets:not([hidden])) .lanes { --chrome: 478px; }
+}
+
+/* Tablets and desktops: centred and roomier. */
+@media (min-width: 700px) {
+  .app { max-width: 720px; }
+  .lanes .cell { height: 62px; border-radius: 10px; font-size: 26px; }
+  .lane { --g: 5px; --p: 6px; border-radius: 16px; }
+  .lanes { margin: 0; }
+  #dice { --h: 24px; justify-content: center; gap: 20px; }
+  #tray.compact #dice { --h: 16px; }
+  .points { font-size: 14px; }
+}
+/* Wide screens: the tray sits beside the sheet, still clear of the circles. */
+@media (min-width: 1040px) {
+  .app:has(#gamePage.digital:not([hidden])) { max-width: 1180px; }
+  #gamePage.digital { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "head tray" "board tray"; column-gap: 16px; align-items: start; }
+  #gamePage.digital #tray { grid-area: tray; position: sticky; top: 16px; }
+  #gamePage.digital .head { grid-area: head; }
+  #gamePage.digital #board { grid-area: board; }
+  #gamePage.digital #dice { --h: 19px; justify-content: space-between; gap: 6px; }
+}
+/* Phone in landscape: sheet on the left, tray on the right. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app { max-width: 980px; padding-top: max(10px, env(safe-area-inset-top)); }
+  /* The open menu is too tall for a landscape phone: three rows per column, then a second column to the left (clear of the labels). */
+  .menu.open .item { --col: calc(clamp(0, var(--i) - 3, 1) + clamp(0, var(--i) - 6, 1)); --row: calc(var(--i) - 3 * var(--col));
+    transform: translate(calc(var(--col) * -184px), calc(var(--row) * 58px)); }
+  .menu.open:has(.undo:not([hidden])) .item { transform: translate(calc(var(--col) * -184px), calc((var(--row) + 1) * 58px)); }
+  /* Content keeps a gutter for the menu and Undo circles. */
+  .app { padding-right: calc(max(16px, env(safe-area-inset-right)) + 58px); }
+  .head { padding-right: 0; min-height: 0; }
+  .logo { padding-right: 0; }
+  #setupPage { columns: 2; column-gap: 14px; }
+  #setupPage > * { break-inside: avoid; }
+  #setupPage > .logo, #setupPage > .lede { column-span: all; }
+  /* Lanes on the left; the score card (under the tray with digital dice) on the right, so a game fits one screen. The
+     board's wrappers step aside (display: contents) so the lanes and the card are grid items of the page. */
+  #gamePage { --side: clamp(236px, 34vw, 272px); display: grid; grid-template-columns: minmax(0, 1fr) var(--side); column-gap: 12px; align-items: start;
+    grid-template-areas: "head panel" "lanes panel"; grid-template-rows: auto 1fr; }
+  #gamePage.digital { grid-template-areas: "head tray" "lanes tray" "lanes panel"; grid-template-rows: auto auto 1fr; }
+  #board:not([hidden]), #board .table, #board .table > div { display: contents; }
+  #gamePage .head { grid-area: head; }
+  #gamePage #lanes { grid-area: lanes; }
+  /* Sets: the strip goes under the lanes, its pips two by two to fit narrow tiles. */
+  #gamePage:has(#sets:not([hidden])) { grid-template-areas: "head panel" "lanes panel" "sets panel"; grid-template-rows: auto auto 1fr; }
+  #gamePage.digital:has(#sets:not([hidden])) { grid-template-areas: "head tray" "lanes tray" "lanes panel" "sets panel"; grid-template-rows: auto auto auto 1fr; }
+  #gamePage #sets { grid-area: sets; align-self: start; margin-top: 6px; }
+  .set .pips { display: grid; grid-template-columns: repeat(2, 5px); }
+  .lanes:has(.lane:nth-child(5)) .cell { height: clamp(30px, min(calc((100dvh - 115px) / var(--rows) - 12px), 7.5vw), 50px); } /* five lanes: room for a tag */
+  #gamePage:has(#sets:not([hidden])) .lanes .cell { height: clamp(30px, min(calc((100dvh - 155px) / var(--rows) - 12px), 7.5vw), 50px); }
+  #gamePage #tray { grid-area: tray; margin: 0; }
+  #gamePage .panel { grid-area: panel; margin: 0; padding: 10px 12px; }
+  #gamePage.digital .panel { margin-top: 8px; }
+  #results { grid-column: 1 / -1; }
+  /* Finish list: five shorter rows and the two buttons side by side, so the whole ranking fits one screen. */
+  #resultsHead { margin-bottom: 8px; }
+  #resultsHead h2 { font-size: 22px; }
+  #resultsHead p { margin-top: 2px; font-size: 14px; }
+  .reveal { gap: 5px; }
+  .rrow { padding-block: 5px; }
+  .rrow .t { height: 30px; }
+  .rrow .t.total { height: 32px; }
+  /* Six to eight rows (online): tighter still, so the ranking and the buttons fit one screen. */
+  .reveal:has(.rrow:nth-child(6)) { gap: 2px; }
+  .reveal:has(.rrow:nth-child(6)) .rrow { padding-block: 1px; }
+  .reveal:has(.rrow:nth-child(6)) .rrow .t { height: 22px; }
+  .reveal:has(.rrow:nth-child(6)) .rrow .t.total { height: 24px; }
+  #after .stack { margin-top: 10px; display: flex; gap: 8px; }
+  #after .stack .btn { flex: 1; margin: 0; min-height: 44px; }
+  /* Four lanes share the height under the chips (95px: chips, gaps and the bottom gutter; 12px: a lane's padding). */
+  .lanes .cell { height: clamp(30px, min(calc((100dvh - 95px) / var(--rows) - 12px), 7.5vw), 50px); font-size: 19px; }
+  .lanes { gap: 5px; }
+  /* Six dice and five 4px gaps across the tray's inner width (side minus 28px of padding). */
+  #dice, #gamePage.digital #dice { --h: min(17px, calc((var(--side) - 28px - (var(--n) - 1) * 4px) / (2 * var(--n)))); justify-content: space-between; gap: 4px; padding: 6px 2px 4px; }
+  #tray.compact #dice { --h: 12px; }
+  .tray-actions .btn { min-height: 42px; }
+  #gamePage .panel .caption { display: none; } /* the 1x to 12x headers say what the table is */
+  .points { font-size: 11px; }
+  .points span.h { font-size: 9px; letter-spacing: -.02em; }
+  .pen { margin-top: 8px; gap: 6px; }
+  .pen h3 { flex-basis: 100%; font-size: 14px; }
+  .pbox { width: 34px; height: 34px; }
+  #eq { margin-top: 8px; gap: 2px; font-size: 12px; }
+  #eq .t { height: 38px; font-size: 15px; border-radius: 8px; }
+  #eq .total { height: auto; min-height: 44px; font-size: 20px; }
+
+}
+.pagehead { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-right: 58px; margin-bottom: 12px; } /* Dots' roll screen header */
+.pagehead h2 { font: 700 24px/1.1 var(--num); flex: 1; margin: 0; }
+.back { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--ink); flex: none; }
+.back svg { width: 22px; height: 22px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="menu" id="menu" aria-label="Crossix II">
+    <button class="menu-trigger glass" aria-controls="menuItems">
+      <svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <button class="undo glass" id="undo" aria-label="Undo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H10"/></svg>
+    </button>
+    <div class="menu-items" id="menuItems">
+      <a class="item glass" id="gamesLink" href="../index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+        <span class="glass">Games</span>
+      </a>
+      <button class="item glass" id="scoresBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V11M12 20V4M18 20v-6"/></svg>
+        <span class="glass">Scores</span>
+      </button>
+      <button class="item glass" id="exitBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/></svg>
+        <span class="glass">Exit</span>
+      </button>
+      <button class="item glass" id="newBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="glass">New game</span>
+      </button>
+      <button class="item glass" id="restart" data-keep-open>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>
+        <span class="glass">Restart</span>
+      </button>
+      <button class="item glass" id="rulesBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6"/></svg>
+        <span class="glass">Rules</span>
+      </button>
+      <button class="item glass" id="settingsBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span class="glass">Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <main id="playTab">
+    <section id="setupPage" class="page">
+      <div class="logo">
+        <svg viewBox="0 0 58 50" aria-hidden="true">
+          <g transform="rotate(-14 19 29)"><rect x="4" y="14" width="30" height="30" rx="8" fill="var(--red)"/>
+            <circle cx="12" cy="22" r="3" fill="#fff"/><circle cx="19" cy="29" r="3" fill="#fff"/><circle cx="26" cy="36" r="3" fill="#fff"/></g>
+          <g transform="rotate(12 41 19)"><rect x="27" y="4" width="28" height="28" rx="7.5" fill="var(--blue)"/>
+            <circle cx="34" cy="11" r="2.8" fill="#fff"/><circle cx="48" cy="11" r="2.8" fill="#fff"/><circle cx="34" cy="25" r="2.8" fill="#fff"/><circle cx="48" cy="25" r="2.8" fill="#fff"/></g>
+        </svg>
+        <h1>Crossix II</h1>
+      </div>
+      <p class="lede">Crossix on the board of your choice. Cross off numbers in colored lanes; the longer a lane, the more it scores.</p>
+
+      <details class="glass group" id="savedGroup" hidden>
+        <summary id="savedSummary">Saved games</summary>
+        <p class="note" id="savedNote" role="status" hidden></p>
+        <ul id="saves"></ul>
+      </details>
+
+      <section class="glass group">
+        <h2 id="modeTitle">Play</h2>
+        <div class="segmented" id="modeSeg" role="group" aria-labelledby="modeTitle">
+          <button value="physical">Physical</button>
+          <button value="digital">Digital</button>
+          <button value="online">Online</button>
+        </div>
+        <p class="note" id="modeNote"></p>
+      </section>
+
+      <section class="glass group" id="boardGroup" aria-labelledby="boardTitle">
+        <h2 id="boardTitle">Board</h2>
+        <div class="boards" id="boards" role="group" aria-labelledby="boardTitle"></div>
+        <div id="codeBox" hidden>
+          <div class="row"><input id="boardCode" maxlength="9" placeholder="Board code (optional)" aria-label="Board code" aria-describedby="codeNote" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></div>
+          <p class="note" id="codeNote"></p>
+        </div>
+      </section>
+
+      <section class="glass group" id="rosterGroup">
+        <h2>Players</h2>
+        <ul id="roster"></ul>
+        <form id="add">
+          <input id="newName" maxlength="20" placeholder="Add a player" aria-label="New player name" autocomplete="off" enterkeyhint="done">
+          <button class="circle add" aria-label="Add player">+</button>
+        </form>
+        <p class="note" id="rosterNote"></p>
+      </section>
+
+      <button class="btn primary" id="start">Start game</button>
+      <p class="note" id="startHint" hidden>Add a player to start.</p>
+
+      <p class="note err" id="onlineNote" role="status" hidden></p>
+      <section class="glass group" id="rejoinBox" hidden>
+        <h2>Your room</h2>
+        <p class="note" id="rejoinNote"></p>
+        <div class="stack">
+          <button class="btn primary" id="rejoin">Rejoin</button>
+          <button class="btn" id="forget">Forget this room</button>
+        </div>
+      </section>
+      <section class="glass group" id="meGroup" hidden>
+        <h2>You</h2>
+        <div class="row"><input id="meName" maxlength="20" placeholder="Your name" aria-label="Your name" autocomplete="nickname" enterkeyhint="done"></div>
+        <div class="stack"><button class="btn primary" id="create">Create room</button></div>
+      </section>
+      <section class="glass group" id="joinGroup" hidden>
+        <h2 id="joinTitle">Join a room</h2>
+        <form class="row" id="joinRow">
+          <input id="joinCode" maxlength="6" placeholder="6-letter code" aria-labelledby="joinTitle" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+          <button class="btn ink" id="join">Join</button>
+        </form>
+      </section>
+    </section>
+
+    <section id="lobbyPage" class="page" hidden>
+      <div class="head"><h1>Online game</h1></div>
+      <section class="glass group center" aria-labelledby="codeTitle">
+        <p class="cap" id="codeTitle">Room code</p>
+        <div class="code" id="roomCode"></div>
+        <p class="note" style="margin: 0 0 12px">Friends open Crossix II, choose Online, then Join. Or send them the link.</p>
+        <div class="pair">
+          <button class="btn ink" id="share">Share link</button>
+          <button class="btn" id="copy">Copy code</button>
+        </div>
+        <p class="note" id="shareNote" role="status" hidden></p>
+      </section>
+      <section class="glass group" aria-labelledby="lobbyBoardTitle">
+        <div class="group-head"><h2 id="lobbyBoardTitle">Board</h2><span class="note" id="lobbyBoardNote"></span></div>
+        <div class="boards" id="lobbyBoards" role="group" aria-labelledby="lobbyBoardTitle"></div>
+      </section>
+      <section class="glass group">
+        <div class="group-head"><h2>Players</h2><span class="note" id="seatCount"></span></div>
+        <ul id="lobbySeats"></ul>
+      </section>
+      <p class="note center" id="lobbyErr" role="status" hidden></p>
+      <button class="btn primary" id="startRoom">Start game</button>
+      <div class="wait glass" id="lobbyWait" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="lobbyWaitText"></span></div>
+      <button class="btn" id="leaveLobby">Leave</button>
+    </section>
+
+    <section id="rollPage" class="page" hidden>
+      <div class="pagehead">
+        <button class="back" id="rollBack" aria-label="Back to setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2>Who goes first?</h2>
+      </div>
+      <div class="segmented" id="rollSeg" role="group" aria-label="Dice">
+        <button value="digital">Digital dice</button>
+        <button value="physical">Physical dice</button>
+      </div>
+      <div class="rcards" id="rcards"></div>
+      <p id="rollMsg" role="status"></p>
+      <button class="btn primary" id="startGame" hidden>Start game</button>
+      <div class="stack" id="fixRoll" hidden><button class="btn">Enter the numbers again</button></div>
+    </section>
+
+    <section id="gamePage" class="page" hidden>
+      <section id="tray" class="glass" aria-label="Dice">
+        <div class="tray-head">
+          <div class="sum"><span id="sumLabel">White sum</span><strong id="sum" aria-live="polite"></strong></div>
+          <button class="round" id="trayToggle" aria-expanded="true" aria-label="Smaller dice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+          </button>
+        </div>
+        <div id="dice"></div>
+        <div class="tray-actions">
+          <button class="btn primary" id="roll">Roll</button>
+          <button class="btn primary" id="doneBtn">Done</button>
+          <p id="trayMsg" role="status" hidden></p>
+        </div>
+      </section>
+      <div class="head">
+        <div id="chips" role="group" aria-label="Show sheet for"></div>
+        <p id="status" role="status"></p>
+        <div id="skips" hidden></div>
+      </div>
+
+      <div id="results" hidden>
+        <div id="resultsHead"><h2 id="resultsTitle"></h2><p id="resultsWhy"></p></div>
+        <ol class="reveal" id="reveal" aria-label="Ranking"></ol>
+        <ul class="notes" id="resultsNotes" hidden></ul>
+        <button class="btn" id="skip" hidden>Skip</button>
+        <div id="after">
+          <div class="stack">
+            <button class="btn primary" id="again">Play again</button>
+            <button class="btn" id="players">Change players</button>
+          </div>
+          <p class="note center" id="votes" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div id="board">
+        <div class="table">
+
+          <div>
+            <div class="lanes" id="lanes"></div>
+            <div class="sets glass" id="sets" role="img" hidden></div>
+            <section class="panel glass" aria-label="Score">
+              <p class="caption">Points per lane, by crosses</p>
+              <div class="points" id="points"></div>
+              <div class="pen">
+                <h3 id="penTitle">Penalties</h3>
+                <div class="boxes" id="penBoxes" role="group" aria-labelledby="penTitle"></div>
+                <span class="each" id="penEach"></span>
+              </div>
+              <div class="eq" id="eq" aria-live="polite"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+</div>
+<p class="conn" id="conn" role="status" hidden>Reconnecting</p>
+
+<dialog class="sheet glass" id="endSheet" aria-labelledby="endTitle">
+  <div>
+    <h2 id="endTitle"></h2>
+    <p id="endNote"></p>
+    <button class="btn primary" id="saveExit">Save and exit</button>
+    <button class="btn danger" id="discard"></button>
+    <button class="btn" id="keep"></button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="newSheet" aria-labelledby="newTitle">
+  <div>
+    <h2 id="newTitle">Start a new game?</h2>
+    <p id="newNote"></p>
+    <button class="btn primary" id="saveNew">Save and start new</button>
+    <button class="btn danger" id="newNoSave">Start new without saving</button>
+    <button class="btn" id="newKeep">Keep playing</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="scoresSheet" aria-labelledby="scoresTitle">
+  <div>
+    <h2 id="scoresTitle">Scores</h2>
+    <p id="scoresLede"></p>
+    <ol class="standings" id="scoreList"></ol>
+    <button class="btn" id="scoresDone">Done</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass rules" id="rulesSheet" aria-labelledby="rulesTitle">
+  <div>
+    <h2 id="rulesTitle">Rules</h2>
+    <p id="rulesBoard"></p>
+    <p id="rulesCode" hidden></p>
+    <h3>The sheet</h3>
+    <ul id="rulesSheetList"></ul>
+    <div id="rulesBoardBox">
+      <h3 id="rulesBoardName"></h3>
+      <ul id="rulesBoardList"></ul>
+    </div>
+    <h3>Who goes first</h3>
+    <p>Everyone rolls one die, on screen or with real dice (then tap what it showed). The highest goes first; if several tie for the highest, only they roll again. Play then goes round in seating order. Online, the game rolls for everyone when the host starts. Every new game rolls again.</p>
+    <h3>A turn with digital dice</h3>
+    <ol>
+      <li>The active player rolls the dice: two white, and one in the color of each lane that has a die.</li>
+      <li>Everyone chooses at once, in any order. Tap a name to switch sheets.</li>
+      <li>Anyone may cross off the sum of the two white dice in any lane.</li>
+      <li>The active player may also cross off one white die plus one colored die, in that color's lane. The white sum counts first.</li>
+      <li>Picks can change until that player taps End turn. A greyed number with a dashed ring is ruled out by a pick; tap it to swap it in. While a pick is waiting it shows which dice made it: a white-die cell for the white sum, an X in the lane's color for a white plus that colored die. Once that player ends their turn it becomes a plain X, and when everyone has ended their turn, the crosses go on.</li>
+      <li>The active player may tick a penalty box at any time during the turn, and must end the turn with at least one cross or a penalty. Other players never take penalties.</li>
+    </ol>
+    <p>Several players can lock the same color on one roll. A color locked on a roll closes once everyone is done, and its die leaves the game.</p>
+    <h3>Online</h3>
+    <p>Two to eight players, each on their own phone, with digital dice. The host picks the board in the room, and everyone sees it before the start. Picks stay hidden until everyone has ended their turn. If a phone has been away for a minute, anyone else can skip that player: they cross nothing, and a skipped roller takes a penalty.</p>
+    <h3>With your own dice</h3>
+    <p>Play the same turns at the table and tap what you cross. Tapping a lane's last cell (the number with the lock) before it has enough crosses closes that color as locked by another player away from this device; tap it again to reopen.</p>
+    <p>The app can't see your dice, so it can't tell a white-sum cross from a white-plus-color cross. Every tap puts down the plain X straight away, with no dice colors.</p>
+    <h3>Scoring</h3>
+    <ul id="rulesScoring"></ul>
+    <button class="btn" id="rulesDone">Done</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="settingsSheet" aria-labelledby="settingsTitle">
+  <div>
+    <h2 id="settingsTitle">Settings</h2>
+    <h3 id="themeTitle">Appearance</h3>
+    <div class="appearance">
+      <div class="segmented" id="themeSeg" role="group" aria-labelledby="themeTitle">
+        <button value="system">System</button>
+        <button value="light">Light</button>
+        <button value="dark">Dark</button>
+      </div>
+      <svg class="theme-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(45 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(90 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(135 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(180 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(225 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(270 12 12)"/>
+        <line x1="12" y1="2.5" x2="12" y2="4.5" pathLength="1" transform="rotate(315 12 12)"/>
+        <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>
+        <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <h3 id="hapticsTitle">Haptics</h3>
+    <div class="segmented" id="hapticsSeg" role="group" aria-labelledby="hapticsTitle">
+      <button value="on">On</button>
+      <button value="off">Off</button>
+    </div>
+    <h3 id="scoresPrefTitle">Scores</h3>
+    <div class="segmented" id="scoresSeg" role="group" aria-labelledby="scoresPrefTitle">
+      <button value="live">While playing</button>
+      <button value="end">At the end</button>
+    </div>
+    <p>At the end hides every running score until the game is over, then counts them up.</p>
+    <h3 id="pickerTitle">Big lane picker</h3>
+    <div class="segmented" id="pickerSeg" role="group" aria-labelledby="pickerTitle">
+      <button value="off">Off</button>
+      <button value="on">On</button>
+    </div>
+    <p>Digital dice only: tap a lane to open it large, with bigger numbers to tap. Always on there for screens under 360 pixels wide. With your own dice a tap always crosses off.</p>
+    <div class="account" id="account" hidden><h3>Account</h3></div>
+    <button class="btn" id="settingsDone">Done</button>
+  </div>
+</dialog>
+
+<dialog class="sheet glass" id="picker" aria-labelledby="pickerName">
+  <div>
+    <h2 id="pickerName"></h2>
+    <p id="pickerNote"></p>
+    <div class="big" id="pickerCells"></div>
+    <button class="btn" id="pickerDone">Done</button>
+  </div>
+</dialog>
+
+<template id="starIcon"><i class="st" aria-hidden="true"></i></template>
+<template id="xIcon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></template>
+<template id="lockIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></template>
+<template id="openIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/></svg></template>
+
+<script src="../config.js"></script>
+<script src="../platform.js"></script>
+<script type="module" src="ui/app.js"></script>
+</body>
+</html>
