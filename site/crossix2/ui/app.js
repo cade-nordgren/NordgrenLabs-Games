@@ -1129,7 +1129,7 @@ function resultNotes(g) {
     out.push(`${plain ? `${ln.name} needed ${r.min} crosses` : `${ln.name} was risky (x${r.mult} with ${r.min} crosses)`}: ${rows.map((sc, i) => say(sc, g.players[i])).join('; ')}.`);
   });
   if (b.sets) {
-    const say = sc => sc.sets.length ? `${listOf(sc.sets.map(String))} for ${sc.setPoints}` : 'none';
+    const say = sc => sc.sets.length ? `${listOf(sc.sets.map(v => `${v}s`))}, ${sc.setPoints} points` : 'none';
     out.push(`Sets: ${solo ? say(rows[0]) : g.players.map((p, i) => `${p.name} ${say(rows[i])}`).join('; ')}.`);
   }
   if (b.lanes.some(ln => ln.stars.length)) {
