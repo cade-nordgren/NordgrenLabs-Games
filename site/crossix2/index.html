@@ -123,8 +123,8 @@ div.bd { background: var(--solid); }
 .row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--hair); min-height: 50px; margin-top: 8px; }
 .row input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-size: 17px; }
 .row input:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
-#joinRow input { text-transform: uppercase; letter-spacing: .12em; font: 700 19px var(--num); }
-#joinRow input::placeholder { letter-spacing: 0; font: 400 17px var(--text); text-transform: none; }
+#joinRow input, #boardCode { text-transform: uppercase; letter-spacing: .12em; font: 700 19px var(--num); }
+#joinRow input::placeholder, #boardCode::placeholder { letter-spacing: 0; font: 400 17px var(--text); text-transform: none; }
 .btn.ink { background: var(--ink); color: var(--canvas); }
 .err { color: var(--danger); }
 .center { text-align: center; }
@@ -265,6 +265,9 @@ div.bd { background: var(--solid); }
 .cell:disabled { opacity: 1; cursor: default; }
 /* A bold X across a crossed cell; the number fades under it. */
 .cell.x .n { opacity: .3; }
+/* A shared box shows both its numbers, 2-3, as large as the cell's width allows (--len: its characters). */
+.cell.two { container-type: inline-size; }
+.cell.two .n { font-size: min(1em, calc(170cqi / var(--len))); white-space: nowrap; }
 .cell.x::after { content: ""; position: absolute; inset: 6px 3px; background: var(--cross);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' stroke='%23000' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -599,6 +602,10 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
       <section class="glass group" id="boardGroup" aria-labelledby="boardTitle">
         <h2 id="boardTitle">Board</h2>
         <div class="boards" id="boards" role="group" aria-labelledby="boardTitle"></div>
+        <div id="codeBox" hidden>
+          <div class="row"><input id="boardCode" maxlength="9" placeholder="Board code (optional)" aria-label="Board code" aria-describedby="codeNote" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></div>
+          <p class="note" id="codeNote"></p>
+        </div>
       </section>
 
       <section class="glass group" id="rosterGroup">
@@ -771,6 +778,7 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
   <div>
     <h2 id="rulesTitle">Rules</h2>
     <p id="rulesBoard"></p>
+    <p id="rulesCode" hidden></p>
     <h3>The sheet</h3>
     <ul id="rulesSheetList"></ul>
     <div id="rulesBoardBox">

@@ -1,11 +1,11 @@
 // Crossix II screens: Crossix's page on any board. All rules live in ../engine; this file dispatches actions and draws
 // state. Nothing here knows a board by name: the board list, the sheet, the dice tray and the rules text all come from
 // BOARDS (../engine/boards.js), so a board added there shows up with no change here.
-import { BOARDS, boardOf, POINTS, MAX_PLAYERS, MAX_ONLINE, score, standings } from '../engine/boards.js';
+import { BOARDS, boardOf, boardFor, readCode, POINTS, MAX_PLAYERS, MAX_ONLINE, score, standings } from '../engine/boards.js';
 import { canMark, sheetView, setsView, canEnd, whiteSum, noPicks, bonusTargets } from '../engine/moves.js';
 import { newGame, reduce, validState, rollers, rollWinner } from '../engine/reducer.js';
 import { record, undo as undoHist, cleanHist, SAVE_CAP } from '../engine/history.js';
-import { laneTag, sheetRules, boardRules, scoringRules, endLine, listOf, orList } from './text.js';
+import { laneTag, sheetRules, boardRules, scoringRules, endLine, listOf, orList, cellText } from './text.js';
 import { mountDie, showDie } from '../../crossix/ui/dice.js';
 import { createNet, browserAuth, reasonText } from '../../bomb/ui/net.js'; // Bomb's long-poll client, pointed at our rooms
 
@@ -25,7 +25,7 @@ const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] | 0;
 // gets a colour by its place on the board.
 const SPARE = ['#e2353b', '#f1b300', '#2c9d4b', '#1f73da', '#8a4fd0', '#e8711c'];
 const laneColour = (ln, l) => `var(--${ln.id}, ${SPARE[l % SPARE.length]})`;
-const B = () => boardOf(S.g.board);
+const B = () => boardFor(S.g);
 
 // ---- Per-browser preferences (not game state).
 const PREFS = 'nl-crossix2-prefs';
@@ -151,24 +151,31 @@ function undo() {
   render();
 }
 
+// A typed board code (Physical on a shuffled board) puts this sheet on the same lanes as another phone's.
+const codeAsked = () => S.mode === 'physical' && !!boardOf(S.board)?.shuffle;
+const CODE_NOTE = 'Playing on more than one phone? Type the board code from the first phone (it is in Rules) so every sheet matches. Leave it empty for a new board.';
+$('boardCode').oninput = () => { $('codeNote').classList.remove('err'); $('codeNote').textContent = CODE_NOTE; };
 function start() {
   const names = S.names.map(n => n.trim()).filter(Boolean).slice(0, MAX_PLAYERS);
   if (!names.length) return render();
-  toRoll(S.mode, names, S.board);
+  const typed = codeAsked() ? $('boardCode').value.trim() : '', code = typed ? readCode(typed) : undefined;
+  if (code === null) { $('codeNote').textContent = 'A board code is five letters and numbers. Check it, or leave it empty for a new board.'; $('codeNote').classList.add('err'); return $('boardCode').focus(); }
+  $('boardCode').value = '';
+  toRoll(S.mode, names, S.board, code);
 }
 // Play again, Restart and New game roll for who goes first again, on the same board.
 function restart() {
   stopReveal();
   toRoll(S.g.mode, S.g.players.map(p => p.name), S.g.board);
 }
-function begin(mode, names, board, first = 0, rolls = []) {
-  Object.assign(S, { g: newGame({ board, mode, names, seed: newSeed(), first, rolls }), roll: null, hist: [], saveId: null, createdAt: null, sel: first });
+function begin(mode, names, board, first = 0, rolls = [], code) {
+  Object.assign(S, { g: newGame({ board, mode, names, seed: newSeed(), first, rolls, code }), roll: null, hist: [], saveId: null, createdAt: null, sel: first });
   render();
 }
 // The roll for who goes first, unless there is only one player. Not autosaved: a reload goes back to setup.
-function toRoll(mode, names, board) {
-  if (names.length < 2) return begin(mode, names, board);
-  Object.assign(S, { g: null, names, mode, roll: { dice: mode, mode, names, board, rounds: [], cur: names.map(() => null) }, hist: [], saveId: null, createdAt: null, sel: 0 });
+function toRoll(mode, names, board, code) {
+  if (names.length < 2) return begin(mode, names, board, 0, [], code);
+  Object.assign(S, { g: null, names, mode, roll: { dice: mode, mode, names, board, code, rounds: [], cur: names.map(() => null) }, hist: [], saveId: null, createdAt: null, sel: 0 });
   render();
 }
 function toSetup() {
@@ -210,7 +217,7 @@ async function resume(id) {
   render();
 }
 function saveStatus(g) {
-  const b = boardOf(g.board), top = standings(b, g.players)[0];
+  const b = boardFor(g), top = standings(b, g.players)[0];
   if (g.status === 'over') return `${b.name}, finished, ${g.players[top.i].name} ${top.total}`;
   return `${b.name}, ${MODE_WORD[g.mode].toLowerCase()}${g.turn ? `, turn ${g.turn.n}` : ''}`;
 }
@@ -682,8 +689,10 @@ function paintCell(btn, lv, cv) {
   btn.classList.toggle('pw', shownPick && mine === 'white');
   btn.classList.toggle('pc', shownPick && mine === 'colour');
   btn.classList.toggle('held', lock && (marked || ended));
-  const kids = [el('span', 'n', cv.value)];
-  let label = `${lv.name} ${cv.value}`;
+  const kids = [el('span', 'n', cellText(cv.value))];
+  btn.classList.toggle('two', Array.isArray(cv.value)); // a shared box: two numbers in one cell
+  kids[0].style.setProperty('--len', kids[0].textContent.length);
+  let label = `${lv.name} ${Array.isArray(cv.value) ? orList(cv.value.map(String)) : cv.value}`;
   if (lock) {
     kids.push(tpl(lv.closed || marked || ended ? 'lockIcon' : 'openIcon'));
     if (!lv.closed && !marked && !ended && lv.lockNeed > 0) kids.push(el('small', '', `${sheet.marks[cv.lane].length}/${b.marksBeforeLast}`));
@@ -760,6 +769,8 @@ function renderSetup() {
   for (const id of ['meGroup', 'joinGroup']) $(id).hidden = !online;
   if (online) { $('startHint').hidden = true; $('modeNote').textContent = 'Everyone plays on their own phone in a room, two to eight players. Dice roll on screen. The host picks the board.'; renderOnlineSetup(); drawSaves(); return; }
   $('rejoinBox').hidden = $('onlineNote').hidden = true;
+  $('codeBox').hidden = !codeAsked();
+  if (!$('codeNote').classList.contains('err')) $('codeNote').textContent = CODE_NOTE;
   $('modeNote').textContent = S.mode === 'physical'
     ? 'Roll your own dice at the table and tap what you cross off. Everyone can keep a sheet here, or just you.'
     : 'Roll the dice on screen. Everyone picks on this device, then taps Done. The game checks every move.';
@@ -1063,7 +1074,7 @@ function renderRoll() {
     to?.focus({ preventScroll: true });
   }
 }
-$('startGame').onclick = () => { if (S.roll.online) { S.roll = null; return render(); } const r = S.roll, w = rollWinner(r.rounds, r.names.length); if (w !== null) begin(r.mode, r.names, r.board, w, r.rounds); };
+$('startGame').onclick = () => { if (S.roll.online) { S.roll = null; return render(); } const r = S.roll, w = rollWinner(r.rounds, r.names.length); if (w !== null) begin(r.mode, r.names, r.board, w, r.rounds, r.code); };
 $('fixRoll').firstElementChild.onclick = () => { S.roll.rounds.pop(); render(); };
 $('rollBack').onclick = () => { S.roll = null; render(); };
 
@@ -1093,7 +1104,7 @@ $('pickerDone').onclick = () => $('picker').close();
 
 // ---- Standings, for the Scores sheet and the results.
 function standingsList(list, g) {
-  const b = boardOf(g.board), rows = standings(b, g.players);
+  const b = boardFor(g), rows = standings(b, g.players);
   list.replaceChildren(...rows.map(r => {
     const li = el('li', r.rank === 1 ? 'glass first' : 'glass'), subs = el('div', 'subs');
     r.lanes.forEach((v, l) => {
@@ -1116,12 +1127,12 @@ function standingsList(list, g) {
   }));
 }
 function winnersLine(g) {
-  const rows = standings(boardOf(g.board), g.players), top = rows.filter(r => r.rank === 1).map(r => g.players[r.i].name);
+  const rows = standings(boardFor(g), g.players), top = rows.filter(r => r.rank === 1).map(r => g.players[r.i].name);
   return g.players.length === 1 ? `${rows[0].total} points` : top.length > 1 ? `Tie between ${listOf(top)}` : `${top[0]} wins`;
 }
 // What the special lanes did, one line each: a risky lane met or missed, and free crosses taken.
 function resultNotes(g) {
-  const b = boardOf(g.board), rows = g.players.map(p => score(b, p)), solo = g.players.length === 1, out = [];
+  const b = boardFor(g), rows = g.players.map(p => score(b, p)), solo = g.players.length === 1, out = [];
   b.lanes.forEach((ln, l) => {
     if (!ln.risky) return;
     const r = ln.risky, plain = r.mult === 1 && r.fail === 0;
@@ -1139,7 +1150,7 @@ function resultNotes(g) {
   return out;
 }
 function renderResults() {
-  const g = S.g, b = boardOf(g.board);
+  const g = S.g, b = boardFor(g);
   $('resultsWhy').textContent = `${b.name}. ${endLine(g)}`;
   // Online: Play again is a rematch vote (it starts when everyone has tapped it), Change players leaves the room.
   const r = inRoom() && O.view.room, voted = r ? r.rematch : [], mine = r && voted.includes(O.view.you);
@@ -1161,7 +1172,7 @@ function renderResults() {
 // counting box white, then a 0.5 s beat in which the rows re-sort by the score so far. Tap or Skip to jump.
 const COUNT_MS = 1000, BEAT_MS = 500;
 function revealRows(g) {
-  const b = boardOf(g.board);
+  const b = boardFor(g);
   return g.players.map((p, i) => {
     const row = el('li', 'rrow glass'), eq = el('div', 'eq');
     const box = (c, label) => { const x = el('span', 't', '0'); if (c) x.style.setProperty('--c', c); x.setAttribute('aria-label', label); return x; };
@@ -1258,7 +1269,7 @@ $('skip').onclick = e => { e.stopPropagation(); skipReveal(); };
 $('results').onclick = skipReveal; // tap anywhere on the reveal
 
 function renderScores() {
-  const g = S.g, name = g && boardOf(g.board).name;
+  const g = S.g, name = g && boardFor(g).name;
   $('scoreList').hidden = !g || hideScores();
   $('scoresLede').textContent = !g ? 'Start a game to see the scores here.'
     : hideScores() ? 'Scores are hidden until the end. Change this in Settings.'
@@ -1269,9 +1280,12 @@ function renderScores() {
 
 // ---- Rules: the common rules are fixed text; the sheet, this board and scoring are written from the board's data.
 function renderRules() {
-  const b = boardOf(S.g?.board ?? S.roll?.board ?? (inRoom() ? O.view.room.board : S.board)) || BOARDS[0];
+  const b = (S.g ? boardFor(S.g) : boardOf(S.roll?.board ?? (inRoom() ? O.view.room.board : S.board))) || BOARDS[0];
   const items = (list, lines) => list.replaceChildren(...lines.map(t => el('li', '', t)));
   $('rulesBoard').textContent = `${S.g ? 'This game is on' : 'Board chosen:'} ${b.name}. ${b.blurb}`;
+  // Physical dice on a shuffled board: each phone may keep its own sheet, so the code is how they match.
+  $('rulesCode').hidden = !(b.code && S.g.mode === 'physical' && !inRoom());
+  $('rulesCode').textContent = `Board code ${b.code}. Playing on more than one phone? Give the others this board code so every sheet matches.`;
   items($('rulesSheetList'), sheetRules(b));
   const special = boardRules(b);
   $('rulesBoardName').textContent = b.name;
