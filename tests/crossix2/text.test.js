@@ -43,6 +43,7 @@ test('every board has rules text from its data, and the numbers in it follow the
   assert.match(boardRules(boardOf('fifth')).join(' '), /Purple is crossed in any order.*Purple has no die.*Purple has no lock/);
   assert.match(boardRules(boardOf('bonus')).join(' '), /Starred cells: red, yellow, green and blue on their third and fourth cells\./);
   assert.match(sheetRules(boardOf('bonus'))[2], /six crosses/);
+  assert.match(boardRules(boardOf('sets')).join(' '), /crossed the same number in every colour lane, that number is a set\. Each set scores 8 points at the end/);
   assert.match(scoringRules(boardOf('classic')).join(' '), /1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78\. .*minus 5.*fourth penalty or two colours are locked/);
   // A retuned board reads right with no wording change.
   const b = { ...boardOf('classic'), marksBeforeLast: 4, maxPenalties: 3, locksToEnd: 3 };

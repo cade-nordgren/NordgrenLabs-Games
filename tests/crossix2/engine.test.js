@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARDS, boardOf, POINTS, triangular, score, standings, emptySheet, checkBoard, laneScore, lastIndex } from '../../site/crossix2/engine/boards.js';
-import { canMark, isSkipped, pickOptions, cellChoice, indexOf as idx, freeTargets, bonusTargets, sheetView, noPicks, canEnd } from '../../site/crossix2/engine/moves.js';
+import { BOARDS, boardOf, POINTS, triangular, score, standings, emptySheet, checkBoard, laneScore, lastIndex, setsOf } from '../../site/crossix2/engine/boards.js';
+import { canMark, isSkipped, pickOptions, cellChoice, indexOf as idx, freeTargets, bonusTargets, sheetView, setsView, noPicks, canEnd } from '../../site/crossix2/engine/moves.js';
 import { newGame, reduce, validState, endReason, closedLanes, rollers, rollWinner, rollOff } from '../../site/crossix2/engine/reducer.js';
 import { record, undo, cleanHist } from '../../site/crossix2/engine/history.js';
 
@@ -423,7 +423,8 @@ test('standings rank by total, ties share a rank', () => {
 // ---------------------------------------------------------------- the boards as data
 
 test('every board is well formed, and the tuned numbers are exact', () => {
-  assert.deepEqual(BOARDS.map(b => b.id), ['classic', 'scrambled', 'switchback', 'bonus', 'fifth', 'risky', 'sprint']);
+  assert.deepEqual(BOARDS.map(b => b.id), ['classic', 'scrambled', 'switchback', 'bonus', 'fifth', 'risky', 'sets', 'sprint']);
+  assert.deepEqual(BOARDS.map(b => b.sets), [null, null, null, null, null, null, { points: 8 }, null]);
   for (const b of BOARDS) {
     for (const ln of b.lanes) {
       if (ln.lock && !(b.id === 'sprint' && ln.id === 'red')) { // Sprint's red is the one short lane
@@ -451,11 +452,14 @@ test('checkBoard refuses a board that cannot be played', () => {
   const ok = { id: 't', marksBeforeLast: 5, maxPenalties: 4, penalty: 5, locksToEnd: 2, bonus: { target: 'next', sameLane: false, lock: false, chain: false },
     rules: [], lanes: CL.lanes.map(l => ({ ...l })) };
   assert.doesNotThrow(() => checkBoard(ok));
+  assert.doesNotThrow(() => checkBoard({ ...ok, sets: { points: 8 } }));
+  assert.doesNotThrow(() => checkBoard({ ...ok, sets: { points: 8 }, lanes: boardOf('fifth').lanes }), 'a lane with no die is left out of sets');
   const lane0 = x => ({ ...ok, lanes: [{ ...ok.lanes[0], ...x }, ...ok.lanes.slice(1)] });
   for (const bad of [
     { ...ok, lanes: [] }, { ...ok, locksToEnd: 0 }, { ...ok, bonus: { ...ok.bonus, target: 'far' } },
     lane0({ nums: [2, 2, 3] }), lane0({ nums: [1, 2, 3] }), lane0({ anyOrder: true }), lane0({ stars: [10] }), lane0({ stars: [11] }),
-    lane0({ risky: { min: 6 } }), { ...ok, locksToEnd: 5 }, { ...ok, rules: undefined }, { ...ok, rules: ['ok', ''] }, { ...ok, rules: [3] },
+    lane0({ risky: { min: 6 } }), { ...ok, sets: { points: 0 } }, { ...ok, sets: {} }, { ...ok, sets: { points: 8 }, lanes: boardOf('sprint').lanes },
+    { ...ok, locksToEnd: 5 }, { ...ok, rules: undefined }, { ...ok, rules: ['ok', ''] }, { ...ok, rules: [3] },
   ]) assert.throws(() => checkBoard(bad), JSON.stringify(bad).slice(0, 60));
 });
 
@@ -716,6 +720,72 @@ test('risky lane: its usual points at the threshold (the lock counts), nothing b
   g = marks(g, 0, B, [0, 1, 2, 3, 4]);
   g = marks(g, 1, B, [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(standings(RI, g.players).map(r => [r.i, r.total]), [[1, 21], [0, 0]]);
+});
+
+// ---------------------------------------------------------------- Sets
+
+const SE = boardOf('sets');
+// A sheet with these numbers crossed in each lane (in that lane's order).
+const crossed = (b, nums) => { const s = emptySheet(b, 'A'); nums.forEach((vs, l) => { s.marks[l] = vs.map(v => idx(b, l, v)).sort((x, y) => x - y); }); return s; };
+
+test('sets: a number crossed in every colour is a set worth 8 at the end; none, one and several', () => {
+  let s = crossed(SE, [[5, 6], [5], [6], [5]]);
+  let sc = score(SE, s);
+  assert.deepEqual([sc.sets, sc.setPoints, sc.total], [[], 0, 3 + 1 + 1 + 1], 'no set');
+  s = crossed(SE, [[5, 6], [5], [6, 5], [5]]);
+  sc = score(SE, s);
+  assert.deepEqual([sc.sets, sc.setPoints], [[5], 8]);
+  assert.equal(sc.total, 3 + 1 + 3 + 1 + 8, 'set points are in the total');
+  s = crossed(SE, [[3, 5, 7, 9], [3, 5, 7, 9], [9, 7, 5, 3], [9, 7, 5, 3]]);
+  s.penalties = 1;
+  sc = score(SE, s);
+  assert.deepEqual([sc.sets, sc.setPoints, sc.total], [[3, 5, 7, 9], 32, 4 * 10 + 32 - 5]);
+  assert.deepEqual(setsOf(CL, s), [], 'other boards have no sets');
+  assert.deepEqual([score(CL, s).setPoints, score(CL, s).total], [0, 40 - 5]);
+  // A lock counts once crossed: 2 is green's and blue's lock, 12 red's and yellow's.
+  const k = crossed(SE, [[2, 3, 4, 5, 6, 7, 12], [2, 7], [11, 10, 9, 8, 7, 2], [12, 11, 10, 9, 8, 7, 2]]);
+  k.locks = [true, false, true, true];
+  assert.deepEqual(setsOf(SE, k), [2, 7]);
+});
+
+test('sets: the view shows each number\'s colours; a number skipped or in a closed lane can no longer be a set', () => {
+  let g = phys(['Ana', 'Ben'], 'sets');
+  g = marks(g, 0, R, [3]); // red 5: red 2, 3 and 4 are gone
+  g = marks(g, 0, Y, [3]);
+  g = marks(g, 0, G, [7, 8]); // green 5 then 4: green 12 to 6 are gone
+  let v = setsView(g, 0);
+  assert.deepEqual(v.map(x => x.value), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const at = n => v.find(x => x.value === n);
+  assert.deepEqual([at(5).have, at(5).done, at(5).dead], [[true, true, true, false], false, false]);
+  assert.ok(at(2).dead && at(3).dead && at(4).dead, 'red passed them');
+  assert.ok([6, 7, 8, 9, 10, 11, 12].every(n => at(n).dead), 'green passed them');
+  g = marks(g, 0, B, [7]); // blue 5: a set
+  v = setsView(g, 0);
+  assert.ok(at(5) && v.find(x => x.value === 5).done);
+  assert.deepEqual(score(SE, g.players[0]).sets, [5]);
+  assert.equal(setsView(g, 1).filter(x => x.dead).length, 0, 'Ben has crossed nothing');
+  g = act(g, { type: 'close', lane: Y }); // yellow closed by someone away: nothing new can come from it
+  v = setsView(g, 1);
+  assert.ok(v.every(x => x.dead), 'Ben has no yellow crosses, and yellow is closed');
+  assert.ok(!setsView(g, 0).find(x => x.value === 5).dead, 'a set stays a set');
+  assert.equal(setsView(phys(), 0), null, 'Classic has no sets');
+});
+
+test('sets: plays like Classic otherwise; tampered states are refused; a full bot game ends', () => {
+  let g = rolled(dig(['Ana', 'Ben'], 'sets'), [3, 4], [1, 1, 1, 1]);
+  assert.equal(g.turn.dice.c.length, 4);
+  g = act(act(act(g, W(0, R)), done(0)), done(1));
+  assert.deepEqual(g.players[0].marks[R], [5]);
+  const bad = structuredClone(g); bad.players[0].marks[R] = [11];
+  assert.equal(validState(bad), false);
+  for (const [n, seed] of [[2, 3], [4, 19]]) {
+    const { g: end } = playDigital('sets', n, seed);
+    assert.ok(validState(end) && endReason(end));
+    for (const p of end.players) {
+      const sc = score(SE, p);
+      assert.equal(sc.total, sc.lanes.reduce((a, c) => a + c, 0) + 8 * sc.sets.length - sc.penalty);
+    }
+  }
 });
 
 // ---------------------------------------------------------------- Sprint

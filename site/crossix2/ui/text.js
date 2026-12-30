@@ -81,6 +81,7 @@ export function boardRules(b) {
     out.push(`A free cross is not optional, and it is lost when it has nowhere to go. A free cross on a star ${o.chain ? 'earns another' : 'earns nothing more'}.`);
     out.push('With your own dice, a free cross waits on your sheet: tap a cell with a gold ring to take it when you like.');
   }
+  if (b.sets) out.push(`When you have crossed the same number in every colour lane, that number is a set. Each set scores ${b.sets.points} points at the end; a lock counts once it is crossed.`);
   return [...out, ...b.rules];
 }
 const ln1 = cells => cells.includes(' and ') ? 'cells' : 'cell';

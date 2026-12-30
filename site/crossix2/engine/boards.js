@@ -25,6 +25,8 @@ const RULES = {
   // an any-order lane); 'any': any cell the lane would take now. sameLane: may go in the star's own lane. lock: may be
   // a lane's lock (it still needs marksBeforeLast crosses). chain: a free cross on a star earns another.
   bonus: { target: 'next', sameLane: false, lock: false, chain: false },
+  // Sets: null, or { points }: a number crossed in every lane with a die is a set, worth points at the end.
+  sets: null,
   // Hand-written sentences for the rules sheet, only for what the page cannot say from the numbers above.
   rules: [],
 };
@@ -66,6 +68,7 @@ export const BOARDS = [
   // No doubling: every doubling version caused blowouts.
   board('risky', 'Risky lane', 'Blue scores only if you reach six crosses.',
     classic().map(l => l.id === 'blue' ? { ...l, risky: { min: 6, mult: 1, fail: 0 } } : l)),
+  board('sets', 'Sets', 'Cross a number in all four colours for 8 points.', classic(), { sets: { points: 8 } }),
   // Red runs 4 to 10, the 10 its lock: still five crosses before it, so it locks sooner and scores at most 36.
   board('sprint', 'Sprint', 'Red is a short lane: quick to lock, worth less.',
     classic().map(l => l.id === 'red' ? { ...l, nums: [4, 5, 6, 7, 8, 9, 10] } : l),
@@ -88,6 +91,10 @@ export function checkBoard(b) {
   if (!Array.isArray(b.rules) || !b.rules.every(r => typeof r === 'string' && r.length)) fail('rules: an array of sentences');
   if (!['next', 'any'].includes(b.bonus.target) || ['sameLane', 'lock', 'chain'].some(k => typeof b.bonus[k] !== 'boolean')) fail('bonus options');
   if (b.lanes.filter(laneCloses).length < b.locksToEnd && b.lanes.some(laneCloses)) fail('fewer lockable lanes than locksToEnd');
+  if (b.sets != null) {
+    const dice = b.lanes.filter(takesColour), key = ln => [...ln.nums].sort((x, y) => x - y).join();
+    if (!b.sets || !int(b.sets.points, 1, 100) || !dice.length || !dice.every(ln => key(ln) === key(dice[0]))) fail('sets: { points }, and every lane with a die holds the same numbers');
+  }
   for (const ln of b.lanes) {
     const n = ln.nums;
     if (typeof ln.id !== 'string' || !Array.isArray(n) || n.length < 2 || n.length > 11) fail(`${ln.id}: 2 to 11 numbers`);
@@ -116,14 +123,23 @@ export function laneScore(ln, n) {
   return { points: base * (met ? ln.risky.mult : ln.risky.fail), base, risky: met };
 }
 
+// The numbers on a sets board that this sheet has crossed in every lane with a die (a lock cell counts once crossed),
+// ascending; [] on other boards.
+export function setsOf(b, sheet) {
+  if (!b.sets) return [];
+  const dice = b.lanes.flatMap((ln, l) => takesColour(ln) ? [l] : []);
+  return [...b.lanes[dice[0]].nums].sort((x, y) => x - y)
+    .filter(v => dice.every(l => sheet.marks[l].includes(b.lanes[l].nums.indexOf(v))));
+}
+
 // lanes: the points per lane; crosses, base (before risky), risky (null, or whether the threshold was met) and free
-// (free crosses) per lane explain them; penalty is points taken off.
+// (free crosses) per lane explain them; sets (the numbers completed) earn setPoints; penalty is points taken off.
 export function score(b, sheet) {
   const per = b.lanes.map((ln, l) => ({ ...laneScore(ln, crosses(sheet, l)), crosses: crosses(sheet, l), free: sheet.free?.[l]?.length ?? 0 }));
-  const lanes = per.map(x => x.points), penalty = sheet.penalties * b.penalty;
+  const lanes = per.map(x => x.points), penalty = sheet.penalties * b.penalty, sets = setsOf(b, sheet), setPoints = sets.length * (b.sets?.points ?? 0);
   return {
     lanes, crosses: per.map(x => x.crosses), base: per.map(x => x.base), risky: per.map(x => x.risky), free: per.map(x => x.free),
-    penalties: sheet.penalties, penalty, total: lanes.reduce((a, c) => a + c, 0) - penalty,
+    sets, setPoints, penalties: sheet.penalties, penalty, total: lanes.reduce((a, c) => a + c, 0) + setPoints - penalty,
   };
 }
 

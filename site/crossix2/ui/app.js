@@ -2,7 +2,7 @@
 // state. Nothing here knows a board by name: the board list, the sheet, the dice tray and the rules text all come from
 // BOARDS (../engine/boards.js), so a board added there shows up with no change here.
 import { BOARDS, boardOf, POINTS, MAX_PLAYERS, MAX_ONLINE, score, standings } from '../engine/boards.js';
-import { canMark, sheetView, canEnd, whiteSum, noPicks, bonusTargets } from '../engine/moves.js';
+import { canMark, sheetView, setsView, canEnd, whiteSum, noPicks, bonusTargets } from '../engine/moves.js';
 import { newGame, reduce, validState, rollers, rollWinner } from '../engine/reducer.js';
 import { record, undo as undoHist, cleanHist, SAVE_CAP } from '../engine/history.js';
 import { laneTag, sheetRules, boardRules, scoringRules, endLine, listOf, orList } from './text.js';
@@ -314,6 +314,12 @@ function miniLanes(b) {
     row.append(...ln.nums.map((_, i) => el('b', ln.stars.includes(i) ? 's' : ln.lock && i === ln.nums.length - 1 ? 'k' : '')));
     box.append(row);
   });
+  if (b.sets) { // a sets board: a strip of gold dots, one per number
+    const row = el('i', 'sets');
+    row.style.gridTemplateColumns = `repeat(${b.lanes[0].nums.length}, minmax(0, 1fr))`;
+    row.append(...b.lanes[0].nums.map(() => el('b', 's')));
+    box.append(row);
+  }
   return box;
 }
 function boardCard(b, chosen, onPick) {
@@ -570,9 +576,10 @@ function buildSheet(b) {
   $('penBoxes').replaceChildren(...penEls);
   const box = (c, label) => { const s = el('span', 't'); if (c) s.style.setProperty('--c', c); s.setAttribute('aria-label', label); return s; };
   const parts = b.lanes.map((ln, l) => box(laneColour(ln, l), ln.name));
-  const pen = box(null, 'Penalties'), total = el('span', 't total');
-  $('eq').replaceChildren(...parts.flatMap((p, l) => l ? ['+', p] : [p]), '−', pen, '=', total);
-  eqEls = { parts, pen, total };
+  const pen = box(null, 'Penalties'), total = el('span', 't total'), sets = b.sets ? box('var(--free)', 'Sets') : null;
+  $('eq').replaceChildren(...parts.flatMap((p, l) => l ? ['+', p] : [p]), ...(sets ? ['+', sets] : []), '−', pen, '=', total);
+  eqEls = { parts, pen, total, sets };
+  buildSets(b);
   // Dice: two white, then one per lane with a die, in lane order.
   const slots = [['White', null], ['White', null], ...b.lanes.flatMap((ln, l) => ln.die ? [[ln.name, l]] : [])];
   dieEls = slots.map(([name, lane], k) => {
@@ -587,6 +594,34 @@ function buildSheet(b) {
   $('dice').style.setProperty('--n', dieEls.length);
 }
 const dieValue = (dice, d, k) => k < 2 ? dice.w[k] : dice.c[d.lane];
+// A sets board's strip: one tile per number, a pip per colour lane, filled when crossed; a set glows, a dead number dims.
+let setEls = [];
+function buildSets(b) {
+  const box = $('sets');
+  box.hidden = !b.sets;
+  setEls = [];
+  if (!b.sets) return box.replaceChildren();
+  const dice = b.lanes.flatMap((ln, l) => ln.die ? [[ln, l]] : []);
+  setEls = [...dice[0][0].nums].sort((x, y) => x - y).map(v => {
+    const tile = el('span', 'set'), pips = el('span', 'pips');
+    pips.append(...dice.map(([ln, l]) => { const i = el('i'); i.style.setProperty('--c', laneColour(ln, l)); return i; }));
+    tile.append(el('b', '', v), pips);
+    return tile;
+  });
+  box.replaceChildren(...setEls);
+  box.setAttribute('aria-label', `Sets: cross a number in all ${dice.length} colours for ${b.sets.points} points`);
+}
+function paintSets(g, p) {
+  const v = setsView(g, p);
+  if (!v) return;
+  v.forEach((x, k) => {
+    const t = setEls[k];
+    t.classList.toggle('done', x.done);
+    t.classList.toggle('dead', x.dead && !x.done);
+    [...t.lastChild.children].forEach((i, j) => i.classList.toggle('on', x.have[j]));
+    t.setAttribute('aria-label', `${x.value}: ${x.done ? 'a set' : x.dead ? 'can no longer be a set' : `${x.have.filter(Boolean).length} of ${x.have.length} colours`}`);
+  });
+}
 // A lane with a lock and fewer numbers than the board's longest (Sprint's red) is drawn short: same cells, lock aligned.
 function shortLane(row, b, ln) {
   const m = Math.max(...b.lanes.map(x => x.nums.length)), on = ln.lock && ln.nums.length < m;
@@ -847,6 +882,8 @@ function renderGame() {
     eqEls.parts[l].textContent = v;
     markRisky(eqEls.parts[l], b.lanes[l], sc.risky[l]);
   });
+  if (eqEls.sets) eqEls.sets.textContent = sc.setPoints;
+  paintSets(g, S.sel);
   eqEls.pen.textContent = sc.penalty;
   eqEls.total.replaceChildren(el('small', '', 'Total'), String(sc.total));
 }
@@ -1065,6 +1102,12 @@ function standingsList(list, g) {
       s.setAttribute('aria-label', `${ln.name} ${v}${ln.risky ? `, ${r.crosses[l]} crosses, ${r.risky[l] ? 'risky lane met' : 'risky lane missed'}` : ''}`);
       subs.append(s);
     });
+    if (b.sets) {
+      const s = el('span', '', `Sets ${r.sets.length} · ${r.setPoints}`);
+      s.style.setProperty('--c', 'var(--free)');
+      s.setAttribute('aria-label', `${r.sets.length} ${r.sets.length === 1 ? 'set' : 'sets'}, ${r.setPoints} points`);
+      subs.append(s);
+    }
     const pen = el('span', '', r.penalty ? `−${r.penalty}` : '0');
     pen.setAttribute('aria-label', `Penalties ${r.penalty}`);
     subs.append(pen);
@@ -1085,6 +1128,10 @@ function resultNotes(g) {
     const say = (sc, p) => `${solo ? '' : `${p.name} `}${sc.crosses[l]} ${sc.crosses[l] === 1 ? 'cross' : 'crosses'}, ${plain ? (sc.risky[l] ? `scored ${sc.lanes[l]}` : 'scored nothing') : `x${riskyX(ln, sc.risky[l])} for ${sc.lanes[l]}`}`;
     out.push(`${plain ? `${ln.name} needed ${r.min} crosses` : `${ln.name} was risky (x${r.mult} with ${r.min} crosses)`}: ${rows.map((sc, i) => say(sc, g.players[i])).join('; ')}.`);
   });
+  if (b.sets) {
+    const say = sc => sc.sets.length ? `${listOf(sc.sets.map(String))} for ${sc.setPoints}` : 'none';
+    out.push(`Sets: ${solo ? say(rows[0]) : g.players.map((p, i) => `${p.name} ${say(rows[i])}`).join('; ')}.`);
+  }
   if (b.lanes.some(ln => ln.stars.length)) {
     const n = rows.map(sc => sc.free.reduce((a, c) => a + c, 0));
     out.push(`Free crosses from stars: ${solo ? n[0] : g.players.map((p, i) => `${p.name} ${n[i]}`).join(', ')}.`);
@@ -1120,14 +1167,15 @@ function revealRows(g) {
     const box = (c, label) => { const x = el('span', 't', '0'); if (c) x.style.setProperty('--c', c); x.setAttribute('aria-label', label); return x; };
     const sc = score(b, p);
     const parts = b.lanes.map((ln, l) => { const x = box(laneColour(ln, l), ln.name); markRisky(x, ln, sc.risky[l]); return x; });
+    if (b.sets) parts.push(box('var(--free)', 'Sets')); // counted like one more lane
     const pen = box(null, 'Penalties'), total = box(null, 'Total');
     total.classList.add('total');
     const op = t => el('i', 'op', t);
     eq.append(...parts.flatMap((x, l) => l ? [op('+'), x] : [x]), op('−'), pen, op('='), total);
     const rank = el('span', 'rank', '');
     row.append(rank, el('span', 'who', p.name), eq);
-    row.style.setProperty('--k', b.lanes.length);
-    return { row, rank, boxes: [...parts, pen, total], target: [...sc.lanes, sc.penalty, sc.total], i, L: b.lanes.length };
+    row.style.setProperty('--k', parts.length);
+    return { row, rank, boxes: [...parts, pen, total], target: [...sc.lanes, ...(b.sets ? [sc.setPoints] : []), sc.penalty, sc.total], i, L: parts.length };
   });
 }
 const showBox = (r, col, v) => { r.boxes[col].textContent = col === r.L ? (v ? `−${v}` : '0') : v; };

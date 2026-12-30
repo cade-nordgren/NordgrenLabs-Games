@@ -1,6 +1,6 @@
 // Which cells may be marked, on any board. Ordered lanes are marked left to right only (anything left of the newest
 // mark is gone for good); an any-order lane takes each of its numbers once, in any order.
-import { boardOf, lastIndex, isLockCell, takesColour, isStar, crosses } from './boards.js';
+import { boardOf, lastIndex, isLockCell, takesColour, isStar, crosses, setsOf } from './boards.js';
 
 export const indexOf = (b, l, value) => b.lanes[l] ? b.lanes[l].nums.indexOf(value) : -1;
 const newest = (sheet, l) => sheet.marks[l].length ? sheet.marks[l][sheet.marks[l].length - 1] : -1;
@@ -125,6 +125,20 @@ export const bonusTargets = (g, p) => {
   const s = g.players[p];
   return s?.bonus?.length ? freeTargets(boardOf(g.board), g.closed, s, s.bonus[0]) : [];
 };
+
+// A sets board's progress for player p, one entry per number (ascending), or null on other boards:
+//   { value, lanes (the lanes with a die), have: [crossed, per one of those lanes], done (a set), dead (a lane has skipped it or closed
+//   without it, so it can never be a set) }
+export function setsView(g, p) {
+  const b = boardOf(g.board), s = g.players[p];
+  if (!b.sets) return null;
+  const dice = b.lanes.flatMap((ln, l) => takesColour(ln) ? [l] : []), done = setsOf(b, s);
+  return [...b.lanes[dice[0]].nums].sort((x, y) => x - y).map(value => {
+    const have = dice.map(l => s.marks[l].includes(indexOf(b, l, value)));
+    const dead = dice.some((l, k) => !have[k] && (g.closed[l] || isSkipped(b, s, l, indexOf(b, l, value))));
+    return { value, lanes: dice, have, done: done.includes(value), dead };
+  });
+}
 
 // Everything a page needs to draw player p's sheet on any board, lane by lane:
 //   { id, name, closed, locked (p holds its lock), anyOrder, whiteOnly, lock, risky, crosses, lockNeed, cells }

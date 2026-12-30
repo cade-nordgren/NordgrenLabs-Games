@@ -31,6 +31,7 @@ below is a data change: no engine change is needed.
   maxPenalties: 4,      // the game ends when a player has this many
   penalty: 5,           // points off for each
   locksToEnd: 2,        // closed lanes that end the game
+  sets: null,           // or { points }: a number crossed in every lane with a die is a set, worth points at the end
   bonus: {              // free crosses (only used by lanes with stars)
     target: 'next',     // 'next': the cell just right of the newest cross in an ordered lane (the first cell of an
                         //   empty one), never an any-order lane; 'any': any cell that lane would take now
@@ -54,7 +55,8 @@ below is a data change: no engine change is needed.
 `checkBoard` rules: 1 to 6 lanes (`MAX_LANES`); the numbers above as integers in range; `target` 'next' or 'any'; the
 three bonus flags boolean; when any lane can lock, at least `locksToEnd` lanes can; per lane 2 to 11 unique numbers 2
 to 12, no lock on an any-order lane, stars on real cells and never the lock, `risky` with integer `min` 1 to 12 and
-numeric `mult` and `fail`.
+numeric `mult` and `fail`; `sets` null or `{ points }` (1 to 100), and only when every lane with a die holds the same
+numbers.
 
 The boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
 
@@ -66,19 +68,20 @@ The boards (`BOARDS`, in menu order; `boardOf(id)` gives one or null):
 | `bonus` | Bonus squares | stars on cells 2 and 3 (the 3rd and 4th) of every lane; `marksBeforeLast: 6`; `bonus` as the defaults above |
 | `fifth` | Fifth lane | a fifth lane `purple`, nums 2 3 6 7 9 11 12, `die: false, lock: false, anyOrder: true` |
 | `risky` | Risky lane | blue `risky: { min: 6, mult: 1, fail: 0 }`: its usual points with 6 or more crosses, nothing with fewer |
+| `sets` | Sets | Classic lanes and `sets: { points: 8 }`: a number crossed in all four colours scores 8 at the end (a lock counts once crossed, so 2 and 12 can be sets, though rarely) |
 | `sprint` | Sprint | red is a short lane: nums 4 to 10 (seven cells, the 10 its lock, still five crosses before it); the page draws it at the others' cell size, right-aligned so the locks line up |
 
 Other exports: `MAX_PLAYERS` 5 (one device), `MAX_ONLINE` 8, `MAX_LANES` 6, `POINTS` (0 to 12 crosses), `points(n)` and
 `triangular(n)` (n(n+1)/2, for any count), and the lane rules every check goes through: `lastIndex(ln)`,
 `isLockCell(ln, i)`, `laneCloses(ln)` (only a lane with a lock closes), `takesColour(ln)`, `isStar(ln, i)`;
-`lockReady(b, sheet, l)` is in moves.js.
+`lockReady(b, sheet, l)` is in moves.js; `setsOf(b, sheet)` gives the numbers a sheet has as sets (used by `score`).
 
 ## State
 
 Plain JSON, the Crossix state plus `board`, and two fields per sheet:
 
 ```
-{ v: 1, board: 'classic' | 'scrambled' | 'switchback' | 'bonus' | 'fifth' | 'risky' | 'sprint', mode: 'physical' | 'digital', seed, rng,
+{ v: 1, board: 'classic' | 'scrambled' | 'switchback' | 'bonus' | 'fifth' | 'risky' | 'sets' | 'sprint', mode: 'physical' | 'digital', seed, rng,
   first, rolls?,                                  // who goes first, as Crossix (rolls missing: no roll was made)
   status: 'playing' | 'over',
   players: [{ name, marks: [[i...] per lane], locks: [bool per lane], penalties,
@@ -181,6 +184,11 @@ the usual points (`mult` 1, `fail` 0), else "Double with {min} crosses, else not
 Dice tray: two whites plus one die per lane with `die` (purple has none; a closed lane's slot is empty, as Crossix).
 Penalty boxes: `board.maxPenalties`, each `-board.penalty`.
 
+`setsView(g, p)` (a sets board only, else null): one entry per number, ascending: `{ value, lanes (the lanes with a
+die), have: [bool per one of those lanes], done (a set), dead (a lane has skipped it, or is closed without it) }`. The
+page draws it as a strip of tiles with a pip per colour. Nothing else about play changes, and the online view needs
+nothing new (the page computes it from the game).
+
 Other helpers, as Crossix: `cellChoice(g, p, lane, index)`, `pickOptions(g, p)`, `pickedCells(b, dice, pick)`,
 `indexOf(b, lane, value)`, `isSkipped(b, sheet, l, i)`, `whiteSum`, `noPicks`, `hasPicks`, `canEnd(g, p)`. Note the
 board argument (`b = boardOf(g.board)`) on the ones that take a sheet rather than the game.
@@ -194,8 +202,9 @@ board argument (`b = boardOf(g.board)`) on the ones that take a sheet rather tha
   crosses: [n per lane], base: [plain points per lane],
   risky: [null | true (threshold met: base x mult) | false (missed: base x fail)],
   free: [free crosses per lane],
+  sets: [numbers completed, ascending], setPoints,   // [] and 0 on a board without sets
   penalties, penalty,                   // count, and points off (count x board.penalty)
-  total }                               // sum of lanes - penalty
+  total }                               // sum of lanes + setPoints - penalty
 ```
 
 `standings(b, players)`: rows `{ i, rank, ...score }`, highest total first, ties keep seating order and share a rank.

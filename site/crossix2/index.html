@@ -100,6 +100,8 @@ div.bd { background: var(--solid); }
 .mini b { border-radius: 1px; background: rgb(255 255 255 / .86); }
 .mini b.s { background: var(--free); }
 .mini b.k { background: rgb(255 255 255 / .55); }
+.mini i.sets { height: 6px; padding: 0 6px; gap: 3px; background: none; }
+.mini i.sets b { border-radius: 50%; aspect-ratio: 1; height: 100%; justify-self: center; }
 #startHint { text-align: center; }
 
 /* ---- Who goes first: Dots and Boxes' roll, a card per player (two across); out of a tie-break they dim. */
@@ -308,6 +310,19 @@ div.bd { background: var(--solid); }
 .cell.target { z-index: 1; outline: 3px solid var(--free); outline-offset: 0; box-shadow: inset 0 0 0 2px var(--cell), 0 0 10px 2px color-mix(in srgb, var(--free) 60%, transparent); }
 @media (prefers-reduced-motion: no-preference) { .cell.target { animation: breathe 1.4s ease-in-out infinite; } }
 @keyframes breathe { 50% { box-shadow: inset 0 0 0 2px var(--cell), 0 0 16px 5px color-mix(in srgb, var(--free) 85%, transparent); } }
+
+/* ---- Sets (a sets board): a tile per number with a pip per colour; a set is gold, a dead number fades. The caption
+   gives way to it, and the lanes give it its height (--chrome). */
+.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin-bottom: 8px; }
+.set { display: grid; justify-items: center; gap: 2px; padding: 3px 0 4px; border-radius: 7px; background: var(--fill); font: 700 12px/1 var(--num); color: var(--ink); }
+.set .pips { display: flex; gap: 2px; }
+.set i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--c); }
+.set i.on { background: var(--c); }
+.set.done { background: var(--free); color: #1d1d1f; }
+.set.done i { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); background: rgb(0 0 0 / .35); }
+.set.dead { opacity: .35; }
+.table:has(#sets:not([hidden])) .caption { display: none; }
+.table:has(#sets:not([hidden])) .lanes { --chrome: 556px; }
 
 /* ---- Points table, penalties, total */
 .panel { margin-top: 12px; padding: 12px; border-radius: 18px; }
@@ -672,6 +687,7 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
           <div>
             <div class="lanes" id="lanes"></div>
             <section class="panel glass" aria-label="Score">
+              <div class="sets" id="sets" role="img" hidden></div>
               <p class="caption">Points per lane, by crosses</p>
               <div class="points" id="points"></div>
               <div class="pen">
