@@ -90,11 +90,15 @@ everyone has had five turns) and, at eight players, forced penalties (12.2% agai
 locks to end matches the original's length and is flagged nowhere beyond a warning, at the price of a rule the owner
 did not ask for. Anything under five crosses is far too short. A full lane is eight crosses, 36 points.
 
-### Not re-checked in round 2
+### Cross-check and limits of round 2
 
-The engine cross-check (80,000 games, below) was run before these changes and not repeated: shared boxes and the
-shuffle are covered by the engine's own tests (77 pass), not by a game-by-game comparison with the harness. No
-casual-table (gap bots) or mixed-table runs were done for the round 2 boards. 6 and 7 players were not simulated.
+The engine cross-check (see "Cross-check of the shipped engine" below) was run again on the seven boards as built:
+35,000 games (5,000 per board at 2 to 5 players, mixed bots), every one identical between the site engine and the
+harness, with the legal moves compared on 600 games per board. Scrambled is compared on each game's own shuffle;
+Sprint's shared boxes are included. Re-run: `node crosscheck.js 5000 600` in `sim-work/crosscheck/`.
+
+Not done: casual-table (gap bots) or mixed-table statistics for the round 2 boards; 6 and 7 players; Physical mode,
+the online adapter and undo are outside the cross-check as before.
 
 ## Method
 
