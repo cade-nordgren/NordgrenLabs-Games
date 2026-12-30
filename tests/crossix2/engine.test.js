@@ -446,14 +446,18 @@ test('every board is well formed, and the prototype numbers are exact', () => {
 
 test('checkBoard refuses a board that cannot be played', () => {
   const ok = { id: 't', marksBeforeLast: 5, maxPenalties: 4, penalty: 5, locksToEnd: 2, bonus: { target: 'next', sameLane: false, lock: false, chain: false },
-    lanes: CL.lanes.map(l => ({ ...l })) };
+    rules: [], lanes: CL.lanes.map(l => ({ ...l })) };
   assert.doesNotThrow(() => checkBoard(ok));
   const lane0 = x => ({ ...ok, lanes: [{ ...ok.lanes[0], ...x }, ...ok.lanes.slice(1)] });
   for (const bad of [
     { ...ok, lanes: [] }, { ...ok, locksToEnd: 0 }, { ...ok, bonus: { ...ok.bonus, target: 'far' } },
     lane0({ nums: [2, 2, 3] }), lane0({ nums: [1, 2, 3] }), lane0({ anyOrder: true }), lane0({ stars: [10] }), lane0({ stars: [11] }),
-    lane0({ risky: { min: 6 } }), { ...ok, locksToEnd: 5 },
+    lane0({ risky: { min: 6 } }), { ...ok, locksToEnd: 5 }, { ...ok, rules: undefined }, { ...ok, rules: ['ok', ''] }, { ...ok, rules: [3] },
   ]) assert.throws(() => checkBoard(bad), JSON.stringify(bad).slice(0, 60));
+});
+
+test('every board has a rules array of sentences for the rules sheet (empty when the numbers say it all)', () => {
+  for (const b of BOARDS) assert.ok(Array.isArray(b.rules) && b.rules.every(r => typeof r === 'string' && r.length), b.id);
 });
 
 // ---------------------------------------------------------------- Scrambled

@@ -25,6 +25,8 @@ const RULES = {
   // an any-order lane); 'any': any cell the lane would take now. sameLane: may go in the star's own lane. lock: may be
   // a lane's lock (it still needs marksBeforeLast crosses). chain: a free cross on a star earns another.
   bonus: { target: 'next', sameLane: false, lock: false, chain: false },
+  // Hand-written sentences for the rules sheet, only for what the page cannot say from the numbers above.
+  rules: [],
 };
 
 // The small rules a lane is made of. Every rule check in the engine goes through one of these.
@@ -46,7 +48,7 @@ export const BOARDS = [
     lane('yellow', 'Yellow', [10, 6, 12, 8, 3, 7, 11, 4, 9, 5, 2]),
     lane('green', 'Green', [6, 11, 3, 9, 7, 2, 10, 5, 8, 4, 12]),
     lane('blue', 'Blue', [8, 3, 11, 5, 7, 12, 4, 9, 6, 10, 2]),
-  ]),
+  ], { rules: ['A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
   board('bonus', 'Bonus squares', 'Cross a starred cell to earn a free cross elsewhere.',
     classic().map((l, k) => ({ ...l, stars: k % 2 ? [4, 8] : [2, 6] }))),
   board('fifth', 'Fifth lane', 'A purple lane of six numbers, crossed in any order.',
@@ -68,6 +70,7 @@ export function checkBoard(b) {
   const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
   if (!Array.isArray(b.lanes) || b.lanes.length < 1 || b.lanes.length > MAX_LANES) fail('1 to 6 lanes');
   if (!int(b.marksBeforeLast, 0, 11) || !int(b.maxPenalties, 1, 10) || !int(b.penalty, 0, 100) || !int(b.locksToEnd, 1, MAX_LANES)) fail('rule numbers');
+  if (!Array.isArray(b.rules) || !b.rules.every(r => typeof r === 'string' && r.length)) fail('rules: an array of sentences');
   if (!['next', 'any'].includes(b.bonus.target) || ['sameLane', 'lock', 'chain'].some(k => typeof b.bonus[k] !== 'boolean')) fail('bonus options');
   if (b.lanes.filter(laneCloses).length < b.locksToEnd && b.lanes.some(laneCloses)) fail('fewer lockable lanes than locksToEnd');
   for (const ln of b.lanes) {
