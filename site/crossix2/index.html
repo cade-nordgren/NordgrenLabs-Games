@@ -242,7 +242,8 @@ div.bd { background: var(--solid); }
 .lanes { --chrome: 532px; }
 .lanes .cell { height: clamp(32px, calc((100dvh - var(--chrome)) / var(--rows) - 12px), 50px); }
 /* Cells under about 40px have no room for the lock's n/5 hint under the number (its words stay in the label): short
-   screens, and six lanes on a phone. A shorter screen than that scrolls a little rather than shrink the cells more. */
+   screens, and six lanes on a phone. A shorter screen than that scrolls a little rather than shrink the cells more
+   (except 375x667 and the like, where the tray and score card tighten instead: see the short-screen block below). */
 @media (max-height: 700px) { .lanes .cell.lock small { display: none; } .lanes .cell.lock:has(small) { padding-bottom: 0; } }
 @media (max-height: 820px) { .lanes:has(.lane:nth-child(6)) .cell.lock small { display: none; } .lanes:has(.lane:nth-child(6)) .cell.lock:has(small) { padding-bottom: 0; } }
 /* Five or six lanes: the score card drops its caption (the 1x to 12x headers say what the table is) to give the
@@ -311,18 +312,18 @@ div.bd { background: var(--solid); }
 @media (prefers-reduced-motion: no-preference) { .cell.target { animation: breathe 1.4s ease-in-out infinite; } }
 @keyframes breathe { 50% { box-shadow: inset 0 0 0 2px var(--cell), 0 0 16px 5px color-mix(in srgb, var(--free) 85%, transparent); } }
 
-/* ---- Sets (a sets board): a tile per number with a pip per colour; a set is gold, a dead number fades. The caption
-   gives way to it, and the lanes give it its height (--chrome). */
-.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin-bottom: 8px; }
+/* ---- Sets (a sets board): under the lanes, a tile per number with a pip per colour; a set is gold, a dead number
+   fades. The score card's caption gives way to it, and the lanes give it its height (--chrome). */
+.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin-top: 8px; padding: 5px; border-radius: 14px; }
 .set { display: grid; justify-items: center; gap: 2px; padding: 3px 0 4px; border-radius: 7px; background: var(--fill); font: 700 12px/1 var(--num); color: var(--ink); }
 .set .pips { display: flex; gap: 2px; }
-.set i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--c); }
+.set i { width: 5px; height: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--c); }
 .set i.on { background: var(--c); }
 .set.done { background: var(--free); color: #1d1d1f; }
 .set.done i { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); background: rgb(0 0 0 / .35); }
 .set.dead { opacity: .35; }
 .table:has(#sets:not([hidden])) .caption { display: none; }
-.table:has(#sets:not([hidden])) .lanes { --chrome: 556px; }
+.table:has(#sets:not([hidden])) .lanes { --chrome: 570px; }
 
 /* ---- Points table, penalties, total */
 .panel { margin-top: 12px; padding: 12px; border-radius: 18px; }
@@ -409,6 +410,30 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
 #picker h2 { display: flex; align-items: center; gap: 10px; }
 #picker h2::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--lane); }
 
+/* Short upright screens (375x667): the cells would sit at their 32px floor and the page would scroll, so the tray and
+   the score card give up spacing instead, and the board fits with no scrolling. */
+@media (max-height: 700px) and (orientation: portrait) {
+  #gamePage {
+    #tray { padding: 8px 12px; margin-bottom: 8px; }
+    #dice { padding: 6px 2px 4px; }
+    .tray-actions { margin-top: 2px; }
+    .tray-actions .btn, #trayMsg { min-height: 44px; }
+    .lanes { gap: 4px; --chrome: 454px; }
+    .lanes:has(.lane:nth-child(5)) { --chrome: 430px; }
+    .lane:has(> .tag:not([hidden])) { margin-top: 6px; }
+    .panel { margin-top: 8px; padding: 8px 10px; }
+    .points span { padding: 3px 0; }
+    .pen { margin-top: 6px; }
+    .pbox { width: 36px; height: 36px; }
+    .eq { margin-top: 6px; }
+    .eq .t { height: 36px; }
+    .eq .total { min-height: 40px; font-size: 20px; }
+    .sets { margin-top: 6px; }
+  }
+  /* What that gives back goes to the cells (measured at 375x667, with room left for a status line). */
+  #gamePage:has(#sets:not([hidden])) .lanes { --chrome: 478px; }
+}
+
 /* Tablets and desktops: centred and roomier. */
 @media (min-width: 700px) {
   .app { max-width: 720px; }
@@ -450,6 +475,12 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
   #board:not([hidden]), #board .table, #board .table > div { display: contents; }
   #gamePage .head { grid-area: head; }
   #gamePage #lanes { grid-area: lanes; }
+  /* Sets: the strip goes under the lanes, its pips two by two to fit narrow tiles. */
+  #gamePage:has(#sets:not([hidden])) { grid-template-areas: "head panel" "lanes panel" "sets panel"; grid-template-rows: auto auto 1fr; }
+  #gamePage.digital:has(#sets:not([hidden])) { grid-template-areas: "head tray" "lanes tray" "lanes panel" "sets panel"; grid-template-rows: auto auto 1fr auto; }
+  #gamePage #sets { grid-area: sets; align-self: start; margin-top: 6px; }
+  .set .pips { display: grid; grid-template-columns: repeat(2, 5px); }
+  #gamePage:has(#sets:not([hidden])) .lanes .cell { height: clamp(30px, min(calc((100dvh - 155px) / var(--rows) - 12px), 7.5vw), 50px); }
   #gamePage #tray { grid-area: tray; margin: 0; }
   #gamePage .panel { grid-area: panel; margin: 0; padding: 10px 12px; }
   #gamePage.digital .panel { margin-top: 8px; }
@@ -686,8 +717,8 @@ dialog.sheet > div::before { content: ""; justify-self: center; width: 36px; hei
 
           <div>
             <div class="lanes" id="lanes"></div>
+            <div class="sets glass" id="sets" role="img" hidden></div>
             <section class="panel glass" aria-label="Score">
-              <div class="sets" id="sets" role="img" hidden></div>
               <p class="caption">Points per lane, by crosses</p>
               <div class="points" id="points"></div>
               <div class="pen">
