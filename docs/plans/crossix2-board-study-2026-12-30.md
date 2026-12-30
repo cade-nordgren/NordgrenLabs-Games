@@ -197,8 +197,19 @@ Red is a short lane, `4 5 6 7 8 9 10`; the 10 is its lock; still 5 crosses befor
 
 ## Cross-check of the shipped engine
 
-See `sim-work/crosscheck/REPORT.md` (written by an independent agent): the Crossix II engine and the harness replayed
-with the same dice and decisions on every board.
+An independent agent replayed the Crossix II engine (`site/crossix2/engine/`, commit `3721f94`) against the harness
+with the same dice and the same decisions: 5,000 games per board at 2 to 5 players with mixed bots, each board against
+both a conversion of the site's data and the exact harness board the statistics came from. **80,000 games, 0
+divergences** on the eight shipped boards: every sheet, lock, free cross, penalty, end reason, score and standing
+matched, the site engine never refused a harness decision, and the two engines' lists of legal picks and free-cross
+targets were identical. The checker catches all 18 deliberate rule changes it was tested with. Details and the command
+to re-run are in `sim-work/crosscheck/REPORT.md` (`node crosscheck.js 5000 600`).
+
+- Three or more lanes were closed at the end of 3 to 4% of games, which is how often the original results line was wrong.
+- One difference exists on an option no board uses: a free cross allowed to take a lock (`bonus.lock: true`). The site
+  closes the lane at once; the harness waits until the roll's free crosses are done. If that option is ever turned on,
+  the timing needs a ruling and new simulations.
+- Not compared: Physical mode, the online adapter, undo, and 6 to 8 players.
 
 ## Limits
 
