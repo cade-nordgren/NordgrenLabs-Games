@@ -4,7 +4,7 @@
 // resolves, Skip. Tentative picks stay on the phone: a player sends their final picks once, with Done.
 import { newGame, reduce, validState } from '../site/crossix2/engine/reducer.js';
 import { noPicks, bonusTargets } from '../site/crossix2/engine/moves.js';
-import { MAX_ONLINE, MAX_LANES, boardOf } from '../site/crossix2/engine/boards.js';
+import { BOARDS, MAX_ONLINE, MAX_LANES, boardOf, codeFrom } from '../site/crossix2/engine/boards.js';
 import { isInt, seed } from './rooms.js';
 import { CROSSIX, applyRollOff, okRollOff } from './crossix.js';
 
@@ -65,7 +65,8 @@ function apply(room, next, seat, a, cur) {
   if (!g) return 'not_started';
   if (g.rollOff) {
     return applyRollOff(room, next, seat, a, cur,
-      (first, rolls, names) => newGame({ board: room.board, mode: 'digital', names, seed: seed(), first, rolls }));
+      // A shuffled board's code comes from a seed of its own: one made from the game's seed would tell players about it.
+      (first, rolls, names) => newGame({ board: room.board, mode: 'digital', names, seed: seed(), first, rolls, code: boardOf(room.board)?.shuffle ? codeFrom(seed()) : undefined }));
   }
   if (a.type === 'firstRoll') return 'illegal';
   let game = null;
@@ -107,8 +108,8 @@ function apply(room, next, seat, a, cur) {
 export const CROSSIX2 = {
   kind: 'crossix2', max: MAX_ONLINE,
   seat: CROSSIX.seat, // a name and an id never reused in the room
-  // The board starts as the creator's pick (Classic when none is sent) and the host may change it in the lobby.
-  settings: body => body.board === undefined ? { board: 'classic' } : okBoard(body.board) ? { board: body.board } : 'board',
+  // The board starts as the creator's pick (the first on the list when none is sent) and the host may change it in the lobby.
+  settings: body => body.board === undefined ? { board: BOARDS[0].id } : okBoard(body.board) ? { board: body.board } : 'board',
   roomView: room => ({ board: room.board }),
   seatView: CROSSIX.seatView,
   parse,
