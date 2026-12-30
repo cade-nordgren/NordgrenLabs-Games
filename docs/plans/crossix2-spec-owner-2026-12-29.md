@@ -43,14 +43,19 @@ https://claude.ai/artifact/C2ZVTVqtGxKwgAHRuDnjji (source `C:\Users\cades\Projec
 > (2-3), (4-5), (6), (7), (8), (9-10), (11-12)
 > (12-11), (10-9), (8), (7), (6), (5-4), (3-2)
 
+**2026-12-30, asked "Keep each Scrambled lane's last number to a 2 or a 12?" after the round 2 statistics:**
+
+> Rare locks
+
 ## Rulings so far
 
-Five, all from the message of 2026-12-30 above, all built (commits `299c530` to `6a446cf`). The statistics for each are
+Six: five from the first message of 2026-12-30 above (commits `299c530` to `6a446cf`) and "Rare locks". The statistics for each are
 in the study's "Round 2" section.
 
 1. **No Classic board.** Seven boards: Scrambled, Switchback, Bonus squares, Fifth lane, Risky lane, Sets, Sprint.
-2. **Scrambled is shuffled for every game**, each lane a uniform random order of 2 to 12, the last number the lock,
-   with no limit on which number that is. Everyone in a game plays the same shuffle: it is part of the game state, as
+2. **Scrambled is shuffled for every game**, each lane a random order of 2 to 12, the last number the lock. By the
+   "Rare locks" ruling each lane's last number is a 2 or a 12, two lanes of each, in random lanes; the other ten
+   numbers of a lane are in any order. Everyone in a game plays the same shuffle: it is part of the game state, as
    a five-character board code. Online and Digital need nothing more; in Physical mode on several phones, the others
    type the first phone's board code at setup (it is shown in Rules).
 3. **Switchback**: red and yellow 2 11 3 10 4 9 5 8 6 7 then the 12 lock; green and blue 12 3 11 4 10 5 9 6 8 7 then
@@ -90,10 +95,8 @@ Every other board value is still a simulation choice, not a ruling.
     other marks are not blocked meanwhile.
 11. **Switchback's green and blue lanes are read as the mirror of red and yellow** (12 3 11 4 10 5 9 6 8 7, lock 2). The
     owner's typed list repeats 4 and 5 and has twelve numbers; a lane holds each number once. To confirm.
-12. **Scrambled's lock may be any number**, as ruled ("completely random"). The simulation says this makes a typical
-    game about a fifth shorter than the original's and half of four-player games end before everyone has had five
-    turns. Keeping each lane's last number to a 2 or a 12 (two of each, in random lanes) plays like the original. One
-    line in `shuffleLane` (`site/crossix2/engine/boards.js`) if the owner wants it.
+12. (Ruled: "Rare locks". Scrambled's locks are a 2 or a 12, two of each. With any number as the lock a typical game
+    ran about a fifth shorter than the original's.)
 13. **Sprint keeps the usual lock rule**: five crosses before a lock, two locks end the game. Four crosses made games
     41% shorter than the original's at four players; five makes them 18% shorter. Five crosses with three locks to end
     matches the original's length, if a longer Sprint is wanted.

@@ -38,7 +38,7 @@ Two fixes were tried on 150 random boards each:
   four players). Short games 21% at four players (original 26%). This plays like the original on every board tried.
 - **Fully random, but seven crosses before a lock**: 14.39 / 11.14 / 9.29 / 7.99 rounds. Too long.
 
-Built as ruled: fully random. The first fix is one line if the owner wants it.
+The owner chose the first fix ("Rare locks", 2026-12-30) and it is what is built.
 
 ### Switchback (the owner's order)
 

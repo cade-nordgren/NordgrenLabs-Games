@@ -66,7 +66,7 @@ green and blue 12 to 2:
 
 | id | name | what differs from Crossix |
 |---|---|---|
-| `scrambled` | Scrambled | `shuffle: true`: every game shuffles each lane into a random order of 2 to 12 (owner's ruling: completely random, so any number can be the lock); the last cell is always the lock, whatever its number. Its listed lanes are Crossix's lanes, only for their shape |
+| `scrambled` | Scrambled | `shuffle: true`: every game shuffles each lane into a random order of 2 to 12 (owner's rulings: random for every game, and each lane's last number, its lock, a 2 or a 12, two lanes of each); the last cell is always the lock, whatever its number. Its listed lanes are Crossix's lanes, only for their shape |
 | `switchback` | Switchback | red and yellow 2 11 3 10 4 9 5 8 6 7 12; green and blue 12 3 11 4 10 5 9 6 8 7 2 (owner's ruling for red and yellow; green and blue are its mirror, as the owner's typed list repeated 4 and 5) |
 | `bonus` | Bonus squares | stars on cells 2 and 3 (the 3rd and 4th) of every lane; `marksBeforeLast: 6`; `bonus` as the defaults above |
 | `fifth` | Fifth lane | a fifth lane `purple`, nums 2 to 12, `die: false, lock: false, anyOrder: true` |

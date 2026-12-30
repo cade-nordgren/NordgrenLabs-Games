@@ -481,7 +481,7 @@ for (const id of ['scrambled', 'switchback']) test(`${id}: the white sum lands o
     g = act(act(g, done(0)), done(1));
     const s = g.players[0];
     for (let i = 0; i < at; i++) assert.ok(!canMark(S, s, g.closed, R, i) && isSkipped(S, s, R, i), 'cells left of the cross are gone');
-    assert.ok(canMark(S, s, g.closed, R, at + 1) && !isSkipped(S, s, R, at + 1), 'right of it is open');
+    if (at + 1 < lastIndex(S.lanes[R])) assert.ok(canMark(S, s, g.closed, R, at + 1) && !isSkipped(S, s, R, at + 1), 'right of it is open'); // unless that is the lock
   }
   // Every lane's last cell is its lock, whatever its number: five crosses first, then it closes the lane.
   for (const [l, ln] of S.lanes.entries()) {
@@ -507,16 +507,20 @@ test('scrambled: every game has its own lanes, fixed by its board code, so every
   assert.equal(boardFor({ board: 'scrambled', code: 'ABCDE' }), boardFor({ board: 'scrambled', code: 'ABCDE' }), 'one board object a code');
   const codes = ['ABCDE', 'ABCDF', 'ZZZZZ', '23456', 'HJKMN'];
   assert.equal(new Set(codes.map(c => JSON.stringify(lanesOf(c)))).size, codes.length, 'different codes, different lanes');
-  // Every lane is 2 to 12 in some order, its last cell the lock, and any number can end up the lock.
-  const locks = new Set();
+  // Every lane is 2 to 12 in some order, its last cell the lock: a 2 or a 12, two lanes of each, in any lanes.
+  const where = new Set(), seconds = new Set();
   for (let n = 0; n < 300; n++) {
     for (const ln of boardFor({ board: 'scrambled', code: codeFrom(n) }).lanes) {
       assert.deepEqual([...ln.nums].sort((x, y) => x - y), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
       assert.ok(ln.lock);
-      locks.add(ln.nums.at(-1));
+      seconds.add(ln.nums.at(-2));
     }
+    const ends = boardFor({ board: 'scrambled', code: codeFrom(n) }).lanes.map(ln => ln.nums.at(-1));
+    assert.deepEqual([...ends].sort((x, y) => x - y), [2, 2, 12, 12]);
+    where.add(ends.join());
   }
-  assert.equal(locks.size, 11);
+  assert.equal(where.size, 6, 'every way to place two 2s and two 12s turns up');
+  assert.equal(seconds.size, 11, 'the rest of a lane is in any order (a 2 before a 12 lock, a 12 before a 2 lock)');
   // newGame: a code from the seed unless one is passed. The dice are the same whatever the code.
   const opts = { board: 'scrambled', mode: 'digital', names: ['A', 'B'], seed: 9 };
   const a = newGame(opts), b = newGame({ ...opts, code: 'ABCDE' }), plain = newGame({ ...opts, board: 'sets' });

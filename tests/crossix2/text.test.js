@@ -43,7 +43,8 @@ test('every board has rules text from its data, and the numbers in it follow the
   assert.match(sheetRules(boardOf('scrambled'))[0], /shuffled for every game/);
   const sb = boardFor({ board: 'scrambled', code: 'ABCDE' });
   assert.equal(sheetRules(sb)[0], `Four lanes: ${sb.lanes.map(ln => `${ln.id} has ${ln.nums.slice(0, -1).join(', ')} and ${ln.nums.at(-1)}`).join('; ')}.`);
-  assert.ok(!/\d/.test(boardOf('scrambled').blurb) && !/lock\D*\d/.test(boardRules(boardOf('scrambled')).join(' ')), 'no fixed lock numbers for a shuffled board');
+  assert.match(boardOf('scrambled').blurb, /lock is a 2 or a 12/);
+  assert.match(boardRules(boardOf('scrambled')).join(' '), /is a 2 or a 12: two lanes end on each/);
   assert.deepEqual([cellText(7), cellText([2, 3]), cellText([12, 11])], ['7', '2-3', '12-11']);
   assert.deepEqual(boardRules(boardOf('sets')).length, 1, 'only the sets line');
   assert.match(boardRules(boardOf('risky')).join(' '), /Blue scores only if you reach 6 crosses \(the lock counts\)\. With fewer it scores nothing\./);

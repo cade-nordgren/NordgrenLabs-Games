@@ -48,10 +48,10 @@ const board = (id, name, blurb, lanes, x = {}) => deepFreeze(checkBoard({ id, na
 // overnight simulations and the owner's rulings.
 const SPRINT_UP = [[2, 3], [4, 5], 6, 7, 8, [9, 10], [11, 12]], SPRINT_DOWN = [[12, 11], [10, 9], 8, 7, 6, [5, 4], [3, 2]];
 export const BOARDS = [
-  // shuffle: every game gets its own lanes, each a random order of 2 to 12 (see boardFor). The lanes here only give
-  // the shape; the last cell is always the lock, whatever number it holds.
-  board('scrambled', 'Scrambled', 'Every lane is shuffled for each game. The last number is always the lock.', classic().map(l => ({ ...l, nums: UP })),
-    { shuffle: true, rules: ['A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
+  // shuffle: every game gets its own lanes, each a random order of 2 to 12 ending on a 2 or a 12 (see boardFor). The
+  // lanes here only give the shape.
+  board('scrambled', 'Scrambled', 'Every lane is shuffled for each game. Each lock is a 2 or a 12.', classic().map(l => ({ ...l, nums: UP })),
+    { shuffle: true, rules: ['The last number of each lane, its lock, is a 2 or a 12: two lanes end on each.', 'A 7 or an 8 can sit early in one lane and late in another, so look along every lane before you pick.'] }),
   board('switchback', 'Switchback', 'Lanes jump between low and high numbers. Rare numbers come first, 6, 7 and 8 last.', [
     lane('red', 'Red', [2, 11, 3, 10, 4, 9, 5, 8, 6, 7, 12]),
     lane('yellow', 'Yellow', [2, 11, 3, 10, 4, 9, 5, 8, 6, 7, 12]),
@@ -94,11 +94,14 @@ export function codeFrom(n) {
   const r = prng(n ^ 0x2545F491);
   return Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(r() * CODE_CHARS.length)]).join('');
 }
-// One lane's numbers for a code: a uniform random order of its numbers (Fisher-Yates). The one place to add a
-// constraint later, such as which numbers may be a lock.
-function shuffleLane(nums, r) {
+// The owner's ruling (2026-12-30, "Rare locks"): each lane's lock is a 2 or a 12, two of each, in random lanes. With
+// any number as the lock a typical game ran a fifth shorter than the original's (board study, round 2).
+const LOCK_NUMS = [2, 2, 12, 12];
+// A uniform random order (Fisher-Yates); with `last`, that number is moved to the end and the rest stay uniform.
+function shuffleLane(nums, r, last) {
   const a = [...nums];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  if (a.includes(last)) a.push(...a.splice(a.indexOf(last), 1));
   return a;
 }
 const shuffled = new Map(); // code and board id to the board played, so every render gets the same frozen object
@@ -110,9 +113,9 @@ export function boardFor(g) {
   if (!shuffled.has(key)) {
     let h = 0x811C9DC5; // FNV-1a of the code seeds the shuffle
     for (const ch of String(g.code)) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
-    const r = prng(h);
+    const r = prng(h), ends = shuffleLane(LOCK_NUMS, r);
     if (shuffled.size > 50) shuffled.clear();
-    shuffled.set(key, deepFreeze({ ...b, code: g.code, lanes: b.lanes.map(ln => ({ ...ln, nums: shuffleLane(ln.nums, r) })) }));
+    shuffled.set(key, deepFreeze({ ...b, code: g.code, lanes: b.lanes.map((ln, l) => ({ ...ln, nums: shuffleLane(ln.nums, r, ends[l]) })) }));
   }
   return shuffled.get(key);
 }
