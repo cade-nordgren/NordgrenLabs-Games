@@ -4,6 +4,98 @@ How the eight Crossix II boards were chosen. The owner asked for heavy simulatio
 the playing experience and are balanced" (see `crossix2-spec-owner-2026-12-29.md`). Everything here is bot play, not
 people: treat it as strong evidence about balance and weak evidence about fun.
 
+## Round 2: the owner's rulings, simulated (later on 2026-12-30)
+
+The owner read the study and ruled on five things (their words are in the spec): no Classic board, Scrambled shuffled
+for every game, a new Switchback order, a full 2 to 12 Fifth lane, and Sprint with seven boxes a lane. The sections
+below this one describe the boards as they stood before those rulings; where they disagree, this section is current.
+Files: `artifacts/crossix2/sim-work/round2/` (`boards.js`, `results/round2.md`, `random-scrambled.js` and its results).
+The harness gained shared boxes (a cell that takes either of two numbers); Classic still replays identically on the
+live engine. 40,000 games per board per player count with board-tuned bots, unless said otherwise. The original
+Crossix (Classic) is the yardstick: 11.97 / 8.42 / 6.60 / 5.46 / 3.71 rounds at 2 / 3 / 4 / 5 / 8 players.
+
+### Scrambled, shuffled for every game
+
+400 uniform random boards, 3,000 games each at 2, 3, 4 and 5 players, Classic-tuned bots (the first study found
+board-tuned bots do no better on scrambled lanes).
+
+| players | original rounds | random boards: 5% | median | 95% | games over before everyone has had five turns: median (original) |
+|---|---|---|---|---|---|
+| 2 | 11.97 | 8.51 | 9.35 | 10.56 | 0% (0%) |
+| 3 | 8.42 | 6.10 | 6.70 | 7.60 | 14% (6%) |
+| 4 | 6.60 | 4.84 | 5.27 | 5.98 | 53% (26%) |
+| 5 | 5.46 | 4.02 | 4.38 | 4.96 | 85% (50%) |
+
+A typical random board plays about a fifth shorter than the original, and the worst twentieth a quarter shorter. The
+cause is the one the first study found: the last number of a lane is its lock, and a random last number is usually a
+common one. By the average number of ways to roll the four lock numbers (the original's is 1 of 36): 1 to 2 ways, 6.20
+rounds at four players; 2 to 3, 5.65; 3 to 4, 5.24; 4 to 5, 4.95; 5 to 6, 4.77.
+
+Two fixes were tried on 150 random boards each:
+
+- **Each lane's last number is a 2 or a 12, two of each, in random lanes; the rest of each lane fully random**:
+  11.96 / 8.66 / 6.85 / 5.68 rounds at 2 / 3 / 4 / 5 players, and the whole range of boards is narrow (6.67 to 7.08 at
+  four players). Short games 21% at four players (original 26%). This plays like the original on every board tried.
+- **Fully random, but seven crosses before a lock**: 14.39 / 11.14 / 9.29 / 7.99 rounds. Too long.
+
+Built as ruled: fully random. The first fix is one line if the owner wants it.
+
+### Switchback (the owner's order)
+
+Red and yellow 2 11 3 10 4 9 5 8 6 7 12; green and blue the mirror. Inside every band except the first-seat test the
+original also fails.
+
+| players | rounds | forced penalties | blowouts | skill against greedy (original) |
+|---|---|---|---|---|
+| 2 | 12.70 | 7.5% | 32.8% | 1.90 (1.76) |
+| 3 | 9.00 | 8.2% | 15.3% | 2.67 (2.34) |
+| 4 | 7.00 | 8.0% | 7.2% | 3.46 (2.89) |
+| 5 | 5.81 | 6.9% | 4.2% | 4.19 (3.39) |
+| 8 | 3.91 | 8.2% | 1.8% | 6.28 (4.85) |
+
+Games run 5 to 7% longer than the original, dead turns are a little rarer, and it rewards skill the most of any
+board (about a fifth above the original). No casual-table run was done for this exact order; the earlier, similar
+order punished reckless play.
+
+### Fifth lane (purple 2 to 12, any order)
+
+| players | rounds | forced penalties | purple's share of points | mean score (original) |
+|---|---|---|---|---|
+| 2 | 13.39 | 6.3% | 31.9% | 114 (75) |
+| 3 | 9.97 | 6.0% | 36.5% | 108 (66) |
+| 4 | 7.76 | 6.3% | 41.2% | 102 (62) |
+| 5 | 6.37 | 6.2% | 40.9% | 98 (59) |
+| 8 | 4.46 | 8.9% | 46.3% | 96 (55) |
+
+Games run 12 to 20% longer (inside the quarter band), dead turns and blowouts fall. The one band it breaks is lane
+share: purple takes any white sum it has not yet taken, so it becomes the biggest lane by far (41% of all points at
+four players against a band of 12 to 40%, 46% at eight), and each colour falls to about 15%. First-seat edge at four
+players: 31.4% of wins against the last seat's 19.6% (original 30.0 against 20.2). Built as ruled.
+
+### Sprint (seven boxes a lane, some shared)
+
+The ruling fixed the boxes; the lock rule was open. Eight rules were tried: 2, 3, 4 or 5 crosses before a lock, and
+two or three locks to end. The four worth reading:
+
+| crosses before a lock, locks to end | rounds at 2 / 3 / 4 / 5 / 8 | short games at 4 (original 26%) | forced penalties at 4 | mean score at 4 |
+|---|---|---|---|---|
+| 4, 2 | 6.88 / 4.97 / 3.88 / 3.25 / 2.26 | 91% | 4.4% | 34 |
+| 4, 3 | 9.10 / 6.49 / 5.11 / 4.25 / 2.93 | 59% | 11.1% | 41 |
+| **5, 2 (built)** | 9.65 / 7.02 / 5.44 / 4.55 / 3.29 | 48% | 6.6% | 43 |
+| 5, 3 | 12.51 / 8.68 / 6.89 / 5.71 / 3.90 | 13% | 11.5% | 50 |
+
+With the usual rule (five crosses, two locks) Sprint is 11 to 19% shorter than the original at every player count,
+inside the quarter band, and true to its name; it is flagged only for short games (48% of four-player games end before
+everyone has had five turns) and, at eight players, forced penalties (12.2% against 8.6%). Five crosses with three
+locks to end matches the original's length and is flagged nowhere beyond a warning, at the price of a rule the owner
+did not ask for. Anything under five crosses is far too short. A full lane is eight crosses, 36 points.
+
+### Not re-checked in round 2
+
+The engine cross-check (80,000 games, below) was run before these changes and not repeated: shared boxes and the
+shuffle are covered by the engine's own tests (77 pass), not by a game-by-game comparison with the harness. No
+casual-table (gap bots) or mixed-table runs were done for the round 2 boards. 6 and 7 players were not simulated.
+
 ## Method
 
 - **Harness**: `C:/Users/cades/Projects/artifacts/crossix2/sim/` (outside the repo). A board is data plus optional

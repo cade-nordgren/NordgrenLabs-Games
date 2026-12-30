@@ -25,9 +25,41 @@ https://claude.ai/artifact/C2ZVTVqtGxKwgAHRuDnjji (source `C:\Users\cades\Projec
 >
 > I am going to bed so work as much as you can while I sleep
 
+**2026-12-30, after reading the study (verbatim, typos and line breaks kept):**
+
+> Remove Classic from Crossix II boards - Crossix I covers this.
+>
+> Can the scrambled board be completely random on every row every time the game is opened? Each player receiving the
+> same board.
+>
+> The switchback should be red abd yellow as
+> 2,11,3,10,4,9,5,8,6,7 with 12 lock
+> green and blue
+> 12,3,11,4,10,5,9,4,8,5,7,6 with 2 lock
+>
+> The fifth lane should be a full 2-12
+>
+> Make sprints have less boxes:
+> (2-3), (4-5), (6), (7), (8), (9-10), (11-12)
+> (12-11), (10-9), (8), (7), (6), (5-4), (3-2)
+
 ## Rulings so far
 
-None on the boards. Every board value below was chosen from simulation statistics, not ruled by the owner.
+Five, all from the message of 2026-12-30 above, all built (commits `299c530` to `6a446cf`). The statistics for each are
+in the study's "Round 2" section.
+
+1. **No Classic board.** Seven boards: Scrambled, Switchback, Bonus squares, Fifth lane, Risky lane, Sets, Sprint.
+2. **Scrambled is shuffled for every game**, each lane a uniform random order of 2 to 12, the last number the lock,
+   with no limit on which number that is. Everyone in a game plays the same shuffle: it is part of the game state, as
+   a five-character board code. Online and Digital need nothing more; in Physical mode on several phones, the others
+   type the first phone's board code at setup (it is shown in Rules).
+3. **Switchback**: red and yellow 2 11 3 10 4 9 5 8 6 7 then the 12 lock; green and blue 12 3 11 4 10 5 9 6 8 7 then
+   the 2 lock.
+4. **Fifth lane**: purple is the full 2 to 12 (still any order, white sum only, no die, no lock).
+5. **Sprint**: seven boxes a lane, some shared by two numbers: red and yellow 2-3, 4-5, 6, 7, 8, 9-10, 11-12; green
+   and blue 12-11, 10-9, 8, 7, 6, 5-4, 3-2. A shared box takes either number, once.
+
+Every other board value is still a simulation choice, not a ruling.
 
 ## Decisions the owner can reverse (my calls, not rulings)
 
@@ -36,17 +68,18 @@ None on the boards. Every board value below was chosen from simulation statistic
 2. **Everything Crossix does is kept**: Physical, Digital and Online, 1 to 5 on one phone, 2 to 8 online, the roll for
    first player, simultaneous picks, the count-up finish. The only new thing is the choice of board.
 3. **The board is chosen at setup** (the host chooses in an online lobby), is fixed for the game, and a rematch keeps it.
-4. **The eight boards and their values** come from the board study (`crossix2-board-study-2026-12-30.md`):
-   Classic, Scrambled, Switchback, Bonus squares, Fifth lane, Risky lane, Sets, Sprint.
+4. **The boards' values that the owner has not ruled on** come from the board study
+   (`crossix2-board-study-2026-12-30.md`): Bonus squares' stars and six-cross lock, the Risky lane's threshold, Sets'
+   8 points. (Classic was on the list until the ruling of 2026-12-30 removed it.)
 5. **Changes to the boards the owner saw in the prototype**, each because the first version failed the statistics:
    - Bonus squares: stars moved to the 3rd and 4th squares of every lane, and a lane needs 6 crosses (not 5) before its
      lock. The first version gave about five free crosses each and made games too short.
-   - Fifth lane: purple is 2 3 6 7 9 11 12 (seven numbers), was 2 3 4 10 11 12. The first version earned 7% of points.
+   - Fifth lane: superseded by ruling 4 (the full 2 to 12).
    - Risky lane: blue scores as usual with 6 or more crosses and nothing with fewer. **The doubling is gone**: every
      doubling version caused blowouts (42% of three-player games against Classic's 15%).
-   - Scrambled: new number orders; the lanes end on 11, 2, 2 and 12.
-6. **Three boards the owner has not seen**: Switchback (a second scrambled layout, rare numbers first), Sets (cross a
-   number in all four colours for 8 points) and Sprint (red is a short lane, 4 to 10).
+   - Scrambled: superseded by ruling 2 (shuffled for every game).
+6. **One board the owner has not ruled on at all**: Sets (cross a number in all four colours for 8 points).
+   Switchback and Sprint now have rulings.
 7. **Boards that passed but were left out** because they need new rules in the engine and more of the owner's time to
    judge: Gate, Pincer, Target lane, Wild odd lane, Finish the round, One lock. The study describes each.
 8. **The results line counts the locked colours** in Crossix II ("Three colours are locked: red, yellow and blue.").
@@ -55,3 +88,15 @@ None on the boards. Every board value below was chosen from simulation statistic
 9. **Online Skip during a free cross** puts an away player's free cross on the first lane it can go in.
 10. **Physical mode with stars**: crossing a star queues a free cross that the player takes by tapping a ringed cell;
     other marks are not blocked meanwhile.
+11. **Switchback's green and blue lanes are read as the mirror of red and yellow** (12 3 11 4 10 5 9 6 8 7, lock 2). The
+    owner's typed list repeats 4 and 5 and has twelve numbers; a lane holds each number once. To confirm.
+12. **Scrambled's lock may be any number**, as ruled ("completely random"). The simulation says this makes a typical
+    game about a fifth shorter than the original's and half of four-player games end before everyone has had five
+    turns. Keeping each lane's last number to a 2 or a 12 (two of each, in random lanes) plays like the original. One
+    line in `shuffleLane` (`site/crossix2/engine/boards.js`) if the owner wants it.
+13. **Sprint keeps the usual lock rule**: five crosses before a lock, two locks end the game. Four crosses made games
+    41% shorter than the original's at four players; five makes them 18% shorter. Five crosses with three locks to end
+    matches the original's length, if a longer Sprint is wanted.
+14. **A board code for Physical play on several phones** (Scrambled only): optional field at setup, shown in Rules.
+    Restart and New game shuffle again, so the phones share the new code.
+15. **A shared box is printed "2-3"** and read aloud as "2 or 3".
