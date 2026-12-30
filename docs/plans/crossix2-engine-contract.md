@@ -173,8 +173,8 @@ while a free cross waits).
 ```
 
 Lane tag text is the page's (Plain sentence case, our own words), built from the data so it stays right when the data
-changes: e.g. any order and white only for purple; for a risky lane "Needs {min} · {crosses}/{min}" when it only gates
-the usual points (`mult` 1, `fail` 0), else "Double with {min} crosses, else nothing · {crosses}/{min}"; the lock rule
+changes: e.g. any order and white only for purple; for a risky lane "Needs {min} Â· {crosses}/{min}" when it only gates
+the usual points (`mult` 1, `fail` 0), else "Double with {min} crosses, else nothing Â· {crosses}/{min}"; the lock rule
 "{lockNeed} more crosses to lock".
 Dice tray: two whites plus one die per lane with `die` (purple has none; a closed lane's slot is empty, as Crossix).
 Penalty boxes: `board.maxPenalties`, each `-board.penalty`.
