@@ -4,6 +4,49 @@ How the eight Crossix II boards were chosen. The owner asked for heavy simulatio
 the playing experience and are balanced" (see `crossix2-spec-owner-2026-12-29.md`). Everything here is bot play, not
 people: treat it as strong evidence about balance and weak evidence about fun.
 
+## Round 3: Bonus squares with chained free crosses and stars that move (2026-12-31)
+
+The owner's ruling: a free cross on a star earns another, and the two stars of each lane are placed anew for every
+game, never on a 2 or a 12. Tuned bots, the same seats and seeds as before; 200 random star layouts, 2,000 games each
+at four players and 400 each at the other counts; 40,000 games a row for the fixed layouts. The bot's choice of where
+a free cross goes was made to prefer a star; its choice of dice is still blind to chains. Scripts and data:
+`sim-work/round3/` (REPORT.md).
+
+Rounds per game (and the ratio to the original's 11.97 / 8.42 / 6.60 / 5.46 / 3.71):
+
+| | 2 players | 3 | 4 | 5 | 8 |
+|---|---|---|---|---|---|
+| Before: stars on the 3rd and 4th cells, no chain | 12.29 (1.03) | 8.68 (1.03) | 6.58 (1.00) | 5.39 (0.99) | 3.58 (0.97) |
+| Chain only, stars left where they were | 11.48 (0.96) | 8.12 (0.97) | 6.15 (0.93) | 5.05 (0.93) | 3.39 (0.91) |
+| **As ruled: stars moved every game, with chain** | 12.48 (1.04) | 8.90 (1.06) | 6.81 (1.03) | 5.44 (1.00) | 3.67 (0.99) |
+
+Games over before everyone has had five turns, percent (the original: 0.3 / 6.5 / 26.0 / 50.4 / 91.5):
+
+| | 2 | 3 | 4 | 5 | 8 |
+|---|---|---|---|---|---|
+| Before | 0.2 | 6.5 | 28.8 | 52.5 | 91.4 |
+| Chain only | 0.7 | 10.8 | 36.7 | 60.0 | 93.3 |
+| **As ruled** | 0.0 | 2.8 | 23.0 | 50.2 | 90.8 |
+
+- **The ruled board passes.** Game length is within 6% of the original's at every count. The chain alone, on the old
+  fixed stars, would have failed on short games at four and five players; moving the stars is what fixes it, because
+  stars late in a lane are reached late or not at all.
+- **Free crosses** at four players: 5.2 per player per game (4.7 before), 1.1 of them from chains; the longest chain
+  seen was seven. Mean score 86 (83 before, 62 on the original). First-seat wins 29.8% (30.2% before).
+- **Across the 200 layouts** at four players: 6.19 to 7.46 rounds, median 6.80; none outside a quarter of the
+  original's length. Short games run from 12% to 37%: one layout of 200 is over the limit (the original's share plus
+  8 points) and 20 are over the warning line (plus 3). The short ones have every star early in its lane; the long
+  ones have stars on the last three cells. Stars side by side make no difference.
+- **Penalty endings** rise a little: 25.5 / 16.0 / 9.5 / 9.6 / 3.7% of games against the original's 19.2 / 12.8 / 7.6 /
+  4.5 / 1.2.
+- **Six crosses before a lock is still right** (four players, as ruled): five gives 6.02 rounds and 39% short games;
+  six 6.81 and 23%; seven 7.78 and 10%, with 21% of games ending on penalties.
+- **Cross-check:** 5,000 Bonus squares games and 5,000 Scrambled games replayed on the site engine (commit `ad575dd`)
+  and the harness, each game on its own stars or lanes: every game identical.
+- **Not done:** no bot was tuned for moving stars or values a chain when it picks dice; casual tables, 6 and 7
+  players, skill edge and blowouts were not rerun. A greedy-bot table agrees on length (0.94 to 0.99 of the original's
+  greedy games).
+
 ## Round 2: the owner's rulings, simulated (later on 2026-12-30)
 
 The owner read the study and ruled on five things (their words are in the spec): no Classic board, Scrambled shuffled
