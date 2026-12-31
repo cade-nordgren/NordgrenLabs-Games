@@ -51,9 +51,13 @@ https://claude.ai/artifact/C2ZVTVqtGxKwgAHRuDnjji (source `C:\Users\cades\Projec
 
 > Rare locks
 
+**2026-12-31, with a screenshot of a Fifth lane game on a phone in landscape:**
+
+> Remove the purple row title thing about any order. Authorized to then push and deploy and merge.
+
 ## Rulings so far
 
-Six: five from the first message of 2026-12-30 above (commits `299c530` to `6a446cf`) and "Rare locks". The statistics for each are
+Seven: five from the first message of 2026-12-30 above (commits `299c530` to `6a446cf`), "Rare locks", and the purple row tag. The statistics for each are
 in the study's "Round 2" section.
 
 1. **No Classic board.** Seven boards: Scrambled, Switchback, Bonus squares, Fifth lane, Risky lane, Sets, Sprint.
@@ -67,6 +71,8 @@ in the study's "Round 2" section.
 4. **Fifth lane**: purple is the full 2 to 12 (still any order, white sum only, no die, no lock).
 5. **Sprint**: seven boxes a lane, some shared by two numbers: red and yellow 2-3, 4-5, 6, 7, 8, 9-10, 11-12; green
    and blue 12-11, 10-9, 8, 7, 6, 5-4, 3-2. A shared box takes either number, once.
+6. **No tag over the purple row** (2026-12-31). "Any order, white sum only" is no longer printed over the lane; the
+   Rules sheet and the lane's spoken label still say it. The Risky lane keeps its tag.
 
 Every other board value is still a simulation choice, not a ruling.
 
