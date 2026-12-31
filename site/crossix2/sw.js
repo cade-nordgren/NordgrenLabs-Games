@@ -1,6 +1,6 @@
 // Crossix II offline: precache the game, serve from the cache at once and refresh the copy in the background.
 // Bump VERSION whenever FILES changes; old caches are deleted on activate.
-const VERSION = 'crossix2-v1';
+const VERSION = 'crossix2-v2';
 const FILES = [
   './', 'manifest.webmanifest',
   'ui/app.js', 'ui/text.js', '../crossix/ui/dice.js', '../bomb/ui/net.js',

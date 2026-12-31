@@ -867,7 +867,7 @@ function renderGame() {
     row.classList.toggle('closed', lv.closed);
     row.classList.toggle('pickable', picker);
     tagEls[l].textContent = tag;
-    tagEls[l].hidden = !tag;
+    tagEls[l].hidden = !tag || lv.anyOrder; // owner 2026-12-31: no title over the any-order row; the label and the rules still say it
     const name = `${lv.name} lane${tag ? `, ${tag.toLowerCase()}` : ''}${lv.closed ? ', closed' : ''}`;
     if (picker) { row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `${name}, open large`); }
     else { row.removeAttribute('tabindex'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', name); }
