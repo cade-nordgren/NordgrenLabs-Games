@@ -42,7 +42,7 @@ const cellsWord = idx => and(idx.map(i => ordinal(i + 1)));
 // "The sheet": what every lane holds and how it is crossed. A shuffled board before its game has no numbers yet.
 export function sheetRules(b) {
   const out = [], runs = new Map();
-  if (b.shuffle && !b.code) {
+  if (b.shuffle === true && !b.code) {
     out.push(`${cap(countWord(b.lanes.length))} lanes, each holding 2 to 12 in an order shuffled for every game. Everyone in the game plays the same lanes.`);
   } else {
     for (const ln of b.lanes) { const r = runOf(ln.nums); runs.set(r, [...(runs.get(r) || []), low(ln)]); }
@@ -76,7 +76,10 @@ export function boardRules(b) {
   if (starred.length) {
     const groups = new Map();
     for (const ln of starred) { const k = cellsWord(ln.stars); groups.set(k, [...(groups.get(k) || []), low(ln)]); }
-    out.push(`Starred cells: ${[...groups].map(([cells, names]) => `${and(names)} on ${names.length > 1 ? 'their' : 'its'} ${cells} ${ln1(cells)}`).join(', ')}.`);
+    // Before its game a board with shuffled stars has no places to list yet.
+    out.push(b.shuffle === 'stars' && !b.code
+      ? `${cap(countWord(starred[0].stars.length))} starred cells in every lane, placed anew for every game and never on a 2 or a 12. Everyone in the game plays the same stars.`
+      : `Starred cells: ${[...groups].map(([cells, names]) => `${and(names)} on ${names.length > 1 ? 'their' : 'its'} ${cells} ${ln1(cells)}`).join(', ')}.`);
     const o = b.bonus, where = o.sameLane ? 'any open lane' : 'another open lane';
     out.push(`Crossing a star earns a free cross once the roll is over. It goes ${o.target === 'next' ? `on the next cell of ${where}, just right of your newest cross there` : `on any cell ${where} would take now`}${o.lock ? '' : ', never on a lock'}${b.lanes.some(ln => ln.anyOrder) && o.target === 'next' ? ', and never in an any-order lane' : ''}.`);
     out.push(`A free cross is not optional, and it is lost when it has nowhere to go. A free cross on a star ${o.chain ? 'earns another' : 'earns nothing more'}.`);

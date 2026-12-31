@@ -55,9 +55,13 @@ https://claude.ai/artifact/C2ZVTVqtGxKwgAHRuDnjji (source `C:\Users\cades\Projec
 
 > Remove the purple row title thing about any order. Authorized to then push and deploy and merge.
 
+**2026-12-31, with a screenshot of a finished online Bonus squares game:**
+
+> On bonus squares, if you select a bonus box as a bonus box, trigger the second bonus box. They should chain react. Also randomize the location every game. But always 2 per row never on 2 or 12 and the same for everyone within the game
+
 ## Rulings so far
 
-Seven: five from the first message of 2026-12-30 above (commits `299c530` to `6a446cf`), "Rare locks", and the purple row tag. The statistics for each are
+Nine: five from the first message of 2026-12-30 above (commits `299c530` to `6a446cf`), "Rare locks", the purple row tag, and two for Bonus squares. The statistics for each are
 in the study's "Round 2" section.
 
 1. **No Classic board.** Seven boards: Scrambled, Switchback, Bonus squares, Fifth lane, Risky lane, Sets, Sprint.
@@ -73,6 +77,13 @@ in the study's "Round 2" section.
    and blue 12-11, 10-9, 8, 7, 6, 5-4, 3-2. A shared box takes either number, once.
 6. **No tag over the purple row** (2026-12-31). "Any order, white sum only" is no longer printed over the lane; the
    Rules sheet and the lane's spoken label still say it. The Risky lane keeps its tag.
+7. **Bonus squares: free crosses chain** (2026-12-31). A free cross that lands on a star earns another free cross,
+   and so on. The new one comes from that star's lane, so it goes in a different lane.
+8. **Bonus squares: the stars move every game** (2026-12-31). Two a lane, each lane drawn on its own, never on a 2 or
+   a 12, the same for everyone in the game. They come from a board code, as Scrambled's lanes do: Online and Digital
+   need nothing more; in Physical mode on several phones the others type the first phone's code. A rematch, Restart
+   and New game place them anew. A Bonus squares game saved before this ruling keeps its old stars (third and fourth
+   cells) but chains.
 
 Every other board value is still a simulation choice, not a ruling.
 
@@ -84,10 +95,10 @@ Every other board value is still a simulation choice, not a ruling.
    first player, simultaneous picks, the count-up finish. The only new thing is the choice of board.
 3. **The board is chosen at setup** (the host chooses in an online lobby), is fixed for the game, and a rematch keeps it.
 4. **The boards' values that the owner has not ruled on** come from the board study
-   (`crossix2-board-study-2026-12-30.md`): Bonus squares' stars and six-cross lock, the Risky lane's threshold, Sets'
+   (`crossix2-board-study-2026-12-30.md`): Bonus squares' six-cross lock (its stars are ruled: rulings 7 and 8), the Risky lane's threshold, Sets'
    8 points. (Classic was on the list until the ruling of 2026-12-30 removed it.)
 5. **Changes to the boards the owner saw in the prototype**, each because the first version failed the statistics:
-   - Bonus squares: stars moved to the 3rd and 4th squares of every lane, and a lane needs 6 crosses (not 5) before its
+   - Bonus squares (the stars are superseded by rulings 7 and 8): stars moved to the 3rd and 4th squares of every lane, and a lane needs 6 crosses (not 5) before its
      lock. The first version gave about five free crosses each and made games too short.
    - Fifth lane: superseded by ruling 4 (the full 2 to 12).
    - Risky lane: blue scores as usual with 6 or more crosses and nothing with fewer. **The doubling is gone**: every

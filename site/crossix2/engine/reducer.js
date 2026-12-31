@@ -236,7 +236,8 @@ export function validState(g) {
   try {
     if (!g || typeof g !== 'object' || g.v !== 1 || (g.mode !== 'physical' && g.mode !== 'digital')) return false;
     const listed = typeof g.board === 'string' && boardOf(g.board);
-    if (!listed || (listed.shuffle ? !isCode(g.code) : g.code !== undefined)) return false; // a code exactly on a shuffled board
+    // A code exactly on a shuffled board (a 'stars' game from before its stars moved has none: see boardFor).
+    if (!listed || (g.code === undefined ? listed.shuffle === true : !listed.shuffle || !isCode(g.code))) return false;
     const b = boardFor(g);
     const L = b.lanes.length, stars = b.lanes.reduce((a, ln) => a + ln.stars.length, 0);
     if (!Number.isInteger(g.seed) || !Number.isInteger(g.rng) || !['playing', 'over'].includes(g.status)) return false;

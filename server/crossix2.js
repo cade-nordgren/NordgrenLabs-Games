@@ -65,7 +65,7 @@ function apply(room, next, seat, a, cur) {
   if (!g) return 'not_started';
   if (g.rollOff) {
     return applyRollOff(room, next, seat, a, cur,
-      // A shuffled board's code comes from a seed of its own: one made from the game's seed would tell players about it.
+      // A shuffled board's code (its lanes, or its stars) comes from a seed of its own: one made from the game's seed would tell players about it.
       (first, rolls, names) => newGame({ board: room.board, mode: 'digital', names, seed: seed(), first, rolls, code: boardOf(room.board)?.shuffle ? codeFrom(seed()) : undefined }));
   }
   if (a.type === 'firstRoll') return 'illegal';

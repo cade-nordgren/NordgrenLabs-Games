@@ -28,7 +28,7 @@ below is a data change: no engine change is needed.
 ```js
 {
   id: 'risky', name: 'Risky lane', blurb: 'Blue scores only if you reach six crosses.',
-  shuffle: false,       // true: every game shuffles the lanes (see Shuffled boards below)
+  shuffle: false,       // true: every game shuffles the lanes; 'stars': every game places the stars anew (see Shuffled boards below)
   marksBeforeLast: 5,   // crosses a lane needs before its lock may be taken
   maxPenalties: 4,      // the game ends when a player has this many
   penalty: 5,           // points off for each
@@ -56,7 +56,7 @@ below is a data change: no engine change is needed.
 ```
 
 `checkBoard` rules: 1 to 6 lanes (`MAX_LANES`); the numbers above as integers in range; `target` 'next' or 'any'; the
-three bonus flags boolean; `shuffle` boolean if given; when any lane can lock, at least `locksToEnd` lanes can; per
+three bonus flags boolean; `shuffle` true, false or 'stars' if given; when any lane can lock, at least `locksToEnd` lanes can; per
 lane 2 to 11 cells, each a number 2 to 12 or an array of two or more, no number twice in a lane, no lock on an any-order lane, stars on real cells and never the lock, `risky` with integer `min` 1 to 12 and
 numeric `mult` and `fail`; `sets` null or `{ points }` (1 to 100), and only when every lane with a die holds the same
 numbers, one number a cell (`setsOf` and `setsView` read cells as numbers).
@@ -68,7 +68,7 @@ green and blue 12 to 2:
 |---|---|---|
 | `scrambled` | Scrambled | `shuffle: true`: every game shuffles each lane into a random order of 2 to 12 (owner's rulings: random for every game, and each lane's last number, its lock, a 2 or a 12, two lanes of each); the last cell is always the lock, whatever its number. Its listed lanes are Crossix's lanes, only for their shape |
 | `switchback` | Switchback | red and yellow 2 11 3 10 4 9 5 8 6 7 12; green and blue 12 3 11 4 10 5 9 6 8 7 2 (owner's ruling for red and yellow; green and blue are its mirror, as the owner's typed list repeated 4 and 5) |
-| `bonus` | Bonus squares | stars on cells 2 and 3 (the 3rd and 4th) of every lane; `marksBeforeLast: 6`; `bonus` as the defaults above |
+| `bonus` | Bonus squares | `shuffle: 'stars'`: two stars a lane, placed anew for every game on any cell but a 2, a 12 or the lock (owner's ruling, 2026-12-31); the listed stars, cells 2 and 3, only say how many, and are what a game saved before that ruling (no `code`) still plays on; `marksBeforeLast: 6`; `bonus.chain: true` (same ruling), the rest of `bonus` as the defaults above |
 | `fifth` | Fifth lane | a fifth lane `purple`, nums 2 to 12, `die: false, lock: false, anyOrder: true` |
 | `risky` | Risky lane | blue `risky: { min: 6, mult: 1, fail: 0 }`: its usual points with 6 or more crosses, nothing with fewer |
 | `sets` | Sets | Crossix's lanes and `sets: { points: 8 }`: a number crossed in all four colours scores 8 at the end (a lock counts once crossed, so 2 and 12 can be sets, though rarely) |
@@ -83,7 +83,12 @@ the one place to add a constraint, such as which numbers may be a lock). `boardF
 on: for a shuffled board, the board with those lanes and `code` (frozen, cached by code); for any other,
 `boardOf(g.board)`. Every engine function that takes the game uses it, and so does the page, so every phone with the same
 code has the same sheet. A board with `shuffle` and no `code` is the board before a game: the page says the lanes are
-shuffled for every game instead of listing numbers. `isCode(c)`, `readCode(text)` (a typed code: spaces dropped, lower
+shuffled for every game instead of listing numbers.
+
+A board with `shuffle: 'stars'` keeps its lanes and gets new stars every game, from the same code and stream: each
+lane keeps its number of stars, on cells drawn at random from those that hold neither a 2 nor a 12 and are not the lock
+(`shuffleStars` in boards.js). Everything above about the code holds. One exception: a game on such a board with no
+`code` is valid and plays on the listed stars (a save or a room from before the stars moved). `isCode(c)`, `readCode(text)` (a typed code: spaces dropped, lower
 case allowed; null when not a code) and `codeFrom(n)` (a code from any 32-bit number) are exported.
 
 Other exports: `MAX_PLAYERS` 5 (one device), `MAX_ONLINE` 8, `MAX_LANES` 6, `POINTS` (0 to 12 crosses), `points(n)` and
@@ -97,7 +102,7 @@ Plain JSON, the Crossix state plus `board` (and `code` on a shuffled board), and
 
 ```
 { v: 1, board: 'scrambled' | 'switchback' | 'bonus' | 'fifth' | 'risky' | 'sets' | 'sprint', mode: 'physical' | 'digital', seed, rng,
-  code?,                                          // the board code, exactly when the board has shuffle: true
+  code?,                                          // the board code, when the board has shuffle (always for true; for 'stars' unless saved before 2026-12-31)
   first, rolls?,                                  // who goes first, as Crossix (rolls missing: no roll was made)
   status: 'playing' | 'over',
   players: [{ name, marks: [[i...] per lane], locks: [bool per lane], penalties,
@@ -158,8 +163,8 @@ starts (`n + 1`).
 In the bonus phase every player with a free cross waiting takes their oldest with `bonus`, in any order between
 players. Targets (`freeTargets(b, closed, sheet, from)`; `bonusTargets(g, p)` for the player's oldest) on the five
 boards: every open ordered lane but the star's own, the cell just right of the newest cross there (the first cell when
-empty), never a lock, never purple. A free cross is marked and recorded in `sheet.free`; on a star it earns nothing
-(no chain). It is not optional: there is no action to decline it. When the last one is taken the end check runs and the
+empty), never a lock, never purple. A free cross is marked and recorded in `sheet.free`; on a star it earns another
+when the board has `bonus.chain` (Bonus squares does), from that star's lane, and nothing otherwise. It is not optional: there is no action to decline it. When the last one is taken the end check runs and the
 next roll starts, exactly as after a resolve.
 
 The end waits for free crosses: a roll that ends the game (a second lane closed, a fourth penalty) still has its bonus
@@ -235,7 +240,7 @@ numbers).
 ## validState(g)
 
 The trust boundary for saves, undo history and rooms. On top of Crossix's checks: `board` is a known id (a save naming a board since taken off the list, such as `classic`, is refused: the page
-leaves it out of Saved games and an autosave of it opens the setup screen), `code` is a well formed board code exactly when the board is shuffled, and every
+leaves it out of Saved games and an autosave of it opens the setup screen), `code` is a well formed board code exactly when the board is shuffled (a `'stars'` board may also have none), and every
 per-lane array has that board's lane count; a lane without a lock is never closed; marks are increasing (ordered) or
 unique (any order); a lock exactly when its cell is marked with enough crosses, and its lane closed; `free` is a subset
 of the marks; `bonus` holds only lanes with stars, no more entries than the board has stars, and the oldest has a
