@@ -426,7 +426,7 @@ test('standings rank by total, ties share a rank', () => {
 test('every board is well formed, and the tuned numbers are exact', () => {
   assert.deepEqual(BOARDS.map(b => b.id), ['scrambled', 'switchback', 'bonus', 'fifth', 'risky', 'sets', 'sprint']);
   assert.deepEqual(BOARDS.map(b => b.sets), [null, null, null, null, null, { points: 8 }, null]);
-  assert.deepEqual(BOARDS.map(b => !!b.shuffle), [true, false, false, false, false, false, false]);
+  assert.deepEqual(BOARDS.map(b => b.shuffle ?? false), [true, false, 'stars', false, false, false, false]);
   for (const b of BOARDS) {
     for (const ln of b.lanes) assert.deepEqual(ln.nums.flat().sort((x, y) => x - y), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], `${b.id} ${ln.id}`);
     assert.ok(Object.isFrozen(b) && Object.isFrozen(b.lanes[0]) && Object.isFrozen(b.lanes[0].nums), 'boards cannot be changed by accident');
@@ -435,7 +435,7 @@ test('every board is well formed, and the tuned numbers are exact', () => {
     ['2 11 3 10 4 9 5 8 6 7 12', '2 11 3 10 4 9 5 8 6 7 12', '12 3 11 4 10 5 9 6 8 7 2', '12 3 11 4 10 5 9 6 8 7 2']);
   assert.deepEqual(boardOf('bonus').lanes.map(l => l.stars), [[2, 3], [2, 3], [2, 3], [2, 3]]);
   assert.equal(boardOf('bonus').marksBeforeLast, 6);
-  assert.deepEqual(boardOf('bonus').bonus, { target: 'next', sameLane: false, lock: false, chain: false });
+  assert.deepEqual(boardOf('bonus').bonus, { target: 'next', sameLane: false, lock: false, chain: true });
   const p = boardOf('fifth').lanes[P5];
   assert.deepEqual([p.id, p.nums, p.die, p.lock, p.anyOrder], ['purple', [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], false, false, true]);
   assert.deepEqual(boardOf('risky').lanes.map(l => l.risky), [null, null, null, { min: 6, mult: 1, fail: 0 }]);
@@ -543,8 +543,11 @@ test('scrambled: every game has its own lanes, fixed by its board code, so every
 
 // ---------------------------------------------------------------- Bonus squares
 
+// The rule tests play on the listed stars (third and fourth cells): a game with no board code, as one saved before the
+// stars moved. The shuffle has its own test below.
 const BO = boardOf('bonus');
-const bonusGame = (names = ['Ana', 'Ben']) => dig(names, 'bonus');
+const listed = ({ code, ...g }) => g;
+const bonusGame = (names = ['Ana', 'Ben']) => listed(dig(names, 'bonus'));
 const free = (player, lane, index) => ({ type: 'bonus', player, lane, index });
 
 test('bonus: crossing a star earns a free cross after the roll; it goes in another open lane on the next cell', () => {
@@ -612,21 +615,66 @@ test('bonus: two stars on one roll give two free crosses, oldest first; everyone
   g = act(g, free(0, Y, 4));
   assert.equal(g.turn.phase, 'bonus', 'one more to take');
   assert.ok(!bonusTargets(g, 0).some(x => x.lane === Y), 'the second is from yellow: not yellow');
-  g = act(g, free(0, R, 3));
-  assert.deepEqual(g.players[0].marks[R], [2, 3]);
-  assert.deepEqual(g.players[0].free, [[3], [4], [], []]);
+  g = act(g, free(0, G, 0));
+  assert.deepEqual(g.players[0].free, [[], [4], [0], []]);
   assert.equal(g.turn.phase, 'roll');
 });
 
-test('bonus: a free cross on a star earns nothing more (unless the board chains)', () => {
+test('bonus: a free cross on a star earns another, and so on down the chain (not on a board that does not chain)', () => {
   let g = bonusGame();
-  g.players[0].marks[B] = [1]; // blue's next cell, index 2, is a star
+  g.players[0].marks[B] = [1]; // blue's next cell, index 2, is a star, and so is the one after it
   g = rolled(g, [2, 2], [1, 1, 1, 1]);
-  g = act(act(act(g, W(0, R)), done(0)), done(1));
+  g = act(act(act(g, W(0, R)), done(0)), done(1)); // red 4, a star
   g = act(g, free(0, B, 2));
-  assert.deepEqual(g.players[0].marks[B], [1, 2]);
-  assert.deepEqual(g.players[0].bonus, [], 'no chain');
-  assert.equal(g.turn.phase, 'roll');
+  assert.deepEqual(g.players[0].bonus, [B], 'a star: one more, from blue');
+  assert.deepEqual([g.turn.phase, g.turn.active], ['bonus', 0], 'the turn still waits');
+  assert.ok(validState(g));
+  no(g, free(0, B, 3), 'not the lane it came from');
+  g = act(g, free(0, R, 3)); // red's fourth cell, a star again
+  assert.deepEqual(g.players[0].bonus, [R]);
+  g = act(g, free(0, B, 3)); // and blue's fourth
+  assert.deepEqual(g.players[0].bonus, [B]);
+  g = act(g, free(0, Y, 0)); // no star: the chain ends
+  assert.deepEqual(g.players[0].bonus, []);
+  assert.deepEqual(g.players[0].free, [[3], [0], [], [2, 3]]);
+  assert.deepEqual(score(BO, g.players[0]).free, [1, 1, 0, 2]);
+  assert.deepEqual([g.turn.phase, g.turn.active], ['roll', 1]);
+  // Physical mode chains the same way.
+  let p = marks(listed(phys(['Ana'], 'bonus')), 0, R, [2]);
+  p = act(p, free(0, Y, 0)); p = marks(p, 0, G, [1]);
+  assert.deepEqual(p.players[0].bonus, []);
+  p = marks(p, 0, R, [3]); // the second red star
+  p = act(p, free(0, G, 2)); // green's third cell, a star
+  assert.deepEqual(p.players[0].bonus, [G]);
+});
+
+test('bonus: every game has its own stars, fixed by its board code: two a lane, never on a 2 or a 12', () => {
+  const starsOf = code => boardFor({ board: 'bonus', code }).lanes.map(l => l.stars);
+  assert.deepEqual(starsOf('ABCDE'), starsOf('ABCDE'), 'same code, same stars');
+  const codes = ['ABCDE', 'ABCDF', 'ZZZZZ', '23456', 'HJKMN'];
+  assert.equal(new Set(codes.map(c => JSON.stringify(starsOf(c)))).size, codes.length, 'different codes, different stars');
+  const seen = BO.lanes.map(() => new Set());
+  for (let n = 0; n < 300; n++) {
+    const b = boardFor({ board: 'bonus', code: codeFrom(n) });
+    assert.deepEqual(b.lanes.map(l => l.nums), BO.lanes.map(l => l.nums), 'the numbers stay put');
+    b.lanes.forEach((ln, l) => {
+      assert.ok(ln.stars.length === 2 && ln.stars[0] < ln.stars[1], 'two stars a lane');
+      for (const i of ln.stars) { assert.ok(i >= 1 && i <= 9 && ln.nums[i] !== 2 && ln.nums[i] !== 12); seen[l].add(i); }
+    });
+  }
+  for (const s of seen) assert.equal(s.size, 9, 'every cell from 3 to 11 gets a star in some game');
+  // newGame gives the game a code; everyone on it reads the same board, and it is in play at once.
+  const g = bonusGame(), coded = dig(['Ana', 'Ben'], 'bonus');
+  assert.ok(readCode(coded.code) === coded.code && validState(coded) && boardFor(coded).code === coded.code);
+  assert.deepEqual(boardFor(JSON.parse(JSON.stringify(coded))).lanes, boardFor(coded).lanes, 'a saved game reads back the same stars');
+  const at = boardFor(coded).lanes[R].stars[0];
+  assert.deepEqual(marks(newGame({ board: 'bonus', mode: 'physical', names: ['Ana'], seed: 1, code: coded.code }), 0, R, [at]).players[0].bonus, [R]);
+  // A game saved before the stars moved has no code: still valid, on the listed stars.
+  assert.ok(validState(g) && boardFor(g) === BO);
+  assert.deepEqual(BO.lanes.map(l => l.stars), [[2, 3], [2, 3], [2, 3], [2, 3]]);
+  assert.equal(validState({ ...coded, code: 'abcde' }), false);
+  const { g: end } = playDigital('bonus', 3, 13);
+  assert.ok(isFinite(end.rng) && validState(end) && endReason(end) && readCode(end.code));
 });
 
 test('bonus: free crosses after a game-ending roll are still taken, then the game ends', () => {
@@ -659,7 +707,7 @@ test('bonus: free crosses after a game-ending roll are still taken, then the gam
 });
 
 test('bonus: physical mode keeps a free cross waiting until the player takes it', () => {
-  let g = phys(['Ana', 'Ben'], 'bonus');
+  let g = listed(phys(['Ana', 'Ben'], 'bonus'));
   g = marks(g, 0, R, [2]); // a star
   assert.deepEqual(g.players[0].bonus, [R]);
   g = marks(g, 0, Y, [0]); // other marks still go on (the rest of that roll)

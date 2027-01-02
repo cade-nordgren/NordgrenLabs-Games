@@ -51,7 +51,11 @@ test('every board has rules text from its data, and the numbers in it follow the
   assert.match(boardRules({ ...boardOf('risky'), lanes: [{ ...boardOf('risky').lanes[3], risky: { min: 6, mult: 2, fail: 0 } }] }).join(' '),
     /Blue is risky: with 6 or more crosses .* double its points, with fewer it scores nothing/, 'a doubling lane still reads right');
   assert.match(boardRules(boardOf('fifth')).join(' '), /Purple is crossed in any order.*Purple has no die.*Purple has no lock/);
-  assert.match(boardRules(boardOf('bonus')).join(' '), /Starred cells: red, yellow, green and blue on their third and fourth cells\./);
+  // Bonus squares: no places to list before a game; the game's own stars once there is one. Free crosses chain.
+  assert.match(boardRules(boardOf('bonus')).join(' '), /Two starred cells in every lane, placed anew for every game and never on a 2 or a 12\. .*A free cross on a star earns another\./);
+  const stars = boardRules(boardFor({ board: 'bonus', code: 'ABCDE' }))[0];
+  assert.match(stars, /^Starred cells: .*(second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) cells/);
+  assert.doesNotMatch(stars, /first|eleventh/);
   assert.match(sheetRules(boardOf('bonus'))[2], /six crosses/);
   assert.match(boardRules(boardOf('sets')).join(' '), /crossed the same number in every color lane, that number is a set\. Each set scores 8 points at the end/);
   assert.match(scoringRules(boardOf('risky')).join(' '), /1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78\. .*minus 5.*fourth penalty or two colors are locked/);

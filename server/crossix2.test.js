@@ -154,7 +154,13 @@ test('a roll on Crossix\'s lanes: only the active seat rolls, Done checks the pi
 });
 
 test('bonus squares: a star crossed opens the bonus phase; each seat takes its own free cross; Skip takes it for an away seat', async () => {
-  const { id, v } = await started(3, { board: 'bonus' });
+  const { id, v, view } = await started(3, { board: 'bonus' });
+  // The game has a board code of its own, so every seat plays the same stars: two a lane.
+  const raw = await rawGame(id);
+  assert.ok(isCode(raw.code) && raw.code !== codeFrom(raw.seed) && view.game.code === raw.code);
+  assert.deepEqual(boardFor(view.game).lanes.map(l => l.stars.length), [2, 2, 2, 2]);
+  // The rest plays on the listed stars (third and fourth cells), as a game from before the stars moved: no code.
+  await db.prepare("UPDATE rooms SET state = json_remove(state, '$.game.code') WHERE id = ?").bind(id).run();
   ok(await act(P[0], id, { type: 'roll' }, v));
   await setDice(id, { w: [2, 2], c: [1, 1, 1, 1] }); // white 4: red's third cell (a star); green 4 is its ninth (none)
   ok(await act(P[1], id, { type: 'done', n: 1, picks: pick(0) }, 0)); // Ben: red 4, a star
@@ -240,6 +246,7 @@ test('seeded random games to the end on every board; a rematch keeps the board',
     assert.ok(r.body.view.game.rollOff, 'a rematch rolls again for who goes first');
     r = await rollOff(id);
     assert.equal(r.body.view.game.board, board, 'the rematch is on the same board');
+    assert.ok(isCode(r.body.view.game.code), 'with a board code, so stars of its own');
   }
   assert.ok(bonusSeen, 'a bonus phase came up online');
 });

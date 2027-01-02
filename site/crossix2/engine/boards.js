@@ -58,9 +58,11 @@ export const BOARDS = [
     lane('green', 'Green', [12, 3, 11, 4, 10, 5, 9, 6, 8, 7, 2]),
     lane('blue', 'Blue', [12, 3, 11, 4, 10, 5, 9, 6, 8, 7, 2]),
   ], { rules: ['The common numbers, 6, 7 and 8, are the last three before the lock in every lane, so crossing them early costs more skips.'] }),
-  // Stars early in every lane, and a sixth cross before a lock, so free crosses do not cut the game short.
-  board('bonus', 'Bonus squares', 'Cross a starred cell to earn a free cross elsewhere. Locks need six crosses.',
-    classic().map(l => ({ ...l, stars: [2, 3] })), { marksBeforeLast: 6 }),
+  // The owner's ruling (2026-12-31): two stars a lane, placed anew for each game and never on a 2 or a 12 (see boardFor;
+  // the stars here only say how many), and a free cross on a star earns another. A sixth cross before a lock, so
+  // free crosses do not cut the game short.
+  board('bonus', 'Bonus squares', 'Stars move every game, and free crosses chain. Locks need six crosses.',
+    classic().map(l => ({ ...l, stars: [2, 3] })), { marksBeforeLast: 6, shuffle: 'stars', bonus: { chain: true } }),
   // A full 2 to 12 purple lane, crossed in any order with the white sum only.
   board('fifth', 'Fifth lane', 'A purple lane of 2 to 12, crossed in any order.',
     [...classic(), lane('purple', 'Purple', UP, { die: false, lock: false, anyOrder: true })]),
@@ -76,8 +78,9 @@ export const BOARDS = [
 
 export const boardOf = id => BOARDS.find(b => b.id === id) ?? null;
 
-// ---- Shuffled boards. A game on one carries a board code (g.code); its lanes are a pure function of the code, so
-// every phone with the same code has the same sheet. Five characters, none that look alike.
+// ---- Shuffled boards. A game on one carries a board code (g.code); its lanes (shuffle: true) or its stars
+// (shuffle: 'stars') are a pure function of the code, so every phone with the same code has the same sheet. Five
+// characters, none that look alike.
 export const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const isCode = c => typeof c === 'string' && c.length === 5 && [...c].every(x => CODE_CHARS.includes(x));
 // A typed code as the page reads it: spaces dropped, lower case allowed. null when it is not a code.
@@ -105,17 +108,21 @@ function shuffleLane(nums, r, last) {
   return a;
 }
 const shuffled = new Map(); // code and board id to the board played, so every render gets the same frozen object
-// The board a game is played on: a shuffled board with its lanes for g.code, any other board as listed.
+// Stars for a lane: as many as it lists, on random cells, never a 2, a 12 or the lock.
+const shuffleStars = (ln, r) => shuffleLane(ln.nums.flatMap((v, i) => cellHas(v, 2) || cellHas(v, 12) || isLockCell(ln, i) ? [] : [i]), r)
+  .slice(0, ln.stars.length).sort((x, y) => x - y);
+// The board a game is played on: a shuffled board with its lanes or stars for g.code, any other board as listed.
 export function boardFor(g) {
   const b = boardOf(g.board);
-  if (!b?.shuffle) return b;
+  // shortcut: a 'stars' game saved before 2026-12-31 has no code and keeps the listed stars; drop this once none can be left.
+  if (!b?.shuffle || (b.shuffle === 'stars' && g.code === undefined)) return b;
   const key = `${b.id}:${g.code}`;
   if (!shuffled.has(key)) {
     let h = 0x811C9DC5; // FNV-1a of the code seeds the shuffle
     for (const ch of String(g.code)) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
-    const r = prng(h), ends = shuffleLane(LOCK_NUMS, r);
+    const r = prng(h), ends = b.shuffle === 'stars' ? null : shuffleLane(LOCK_NUMS, r);
     if (shuffled.size > 50) shuffled.clear();
-    shuffled.set(key, deepFreeze({ ...b, code: g.code, lanes: b.lanes.map((ln, l) => ({ ...ln, nums: shuffleLane(ln.nums, r, ends[l]) })) }));
+    shuffled.set(key, deepFreeze({ ...b, code: g.code, lanes: b.lanes.map((ln, l) => ends ? { ...ln, nums: shuffleLane(ln.nums, r, ends[l]) } : { ...ln, stars: shuffleStars(ln, r) }) }));
   }
   return shuffled.get(key);
 }
@@ -139,7 +146,7 @@ export function checkBoard(b) {
     if (!b.sets || !int(b.sets.points, 1, 100) || !dice.length || !dice.every(ln => key(ln) === key(dice[0]))) fail('sets: { points }, and every lane with a die holds the same numbers');
     if (b.lanes.some(ln => ln.nums.some(Array.isArray))) fail('sets: one number a cell'); // setsOf and setsView read cells as numbers
   }
-  if (b.shuffle !== undefined && typeof b.shuffle !== 'boolean') fail('shuffle: true or false');
+  if (![undefined, false, true, 'stars'].includes(b.shuffle)) fail("shuffle: true (lanes), 'stars' or false");
   for (const ln of b.lanes) {
     const n = ln.nums, all = Array.isArray(n) ? n.flat() : [];
     if (typeof ln.id !== 'string' || !Array.isArray(n) || n.length < 2 || n.length > 11) fail(`${ln.id}: 2 to 11 cells`);
